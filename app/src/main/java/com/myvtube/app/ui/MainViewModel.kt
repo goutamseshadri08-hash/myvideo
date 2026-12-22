@@ -13,9 +13,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import com.myvtube.app.MyVTubeApplication
 import com.myvtube.app.data.PersonEntity
 import com.myvtube.app.data.VideoItem
@@ -258,7 +261,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     @OptIn(UnstableApi::class)
-    private fun createDataSourceFactory(refererUrl: String? = null): DefaultHttpDataSource.Factory {
+    private fun createDataSourceFactory(refererUrl: String? = null): DataSource.Factory {
         val headers = mutableMapOf<String, String>()
         if (!refererUrl.isNullOrBlank() && refererUrl.startsWith("http")) {
             headers["Referer"] = refererUrl
@@ -270,16 +273,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
             }
         }
-        return DefaultHttpDataSource.Factory()
+        val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
+        return DefaultDataSource.Factory(getApplication(), httpFactory)
     }
 
     @OptIn(UnstableApi::class)
     private fun createExoPlayer(application: Application): ExoPlayer {
+        val extractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
         return ExoPlayer.Builder(application)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(createDataSourceFactory()))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(createDataSourceFactory(), extractorsFactory))
             .build()
     }
 
@@ -385,8 +391,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             exoPlayer.clearMediaItems()
         } else {
             val mediaItem = MediaItem.fromUri(video.streamUrl)
-            val mediaSource = DefaultMediaSourceFactory(createDataSourceFactory(video.originalUrl))
-                .createMediaSource(mediaItem)
+            val extractorsFactory = DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+            val mediaSource = DefaultMediaSourceFactory(
+                createDataSourceFactory(video.originalUrl),
+                extractorsFactory
+            ).createMediaSource(mediaItem)
             exoPlayer.setMediaSource(mediaSource)
             if (video.lastPositionMs > 2000L && (video.durationMs == 0L || video.lastPositionMs < video.durationMs - 5000L)) {
                 exoPlayer.seekTo(video.lastPositionMs)

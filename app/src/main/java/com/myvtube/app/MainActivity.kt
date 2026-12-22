@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -131,7 +132,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     var sourceChooserVisible by remember { mutableStateOf(false) }
 
     val localVideoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.addLocalVideos(uris)
@@ -350,7 +351,9 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                         subtitle = "Pick videos from your device or Google Photos app (stays 100% local)",
                         onClick = {
                             sourceChooserVisible = false
-                            localVideoPicker.launch(arrayOf("video/*"))
+                            localVideoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            )
                         }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
