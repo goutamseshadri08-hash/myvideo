@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Face
@@ -123,6 +124,7 @@ fun YouTubeWatchOverlay(
     onSwitchToWebPlayer: () -> Unit,
     onRetry: () -> Unit,
     onOpenFaceTags: (VideoItem) -> Unit,
+    onOpenCast: (VideoItem) -> Unit,
     onSelectVideo: (VideoItem) -> Unit,
     onToggleFavorite: (VideoItem) -> Unit,
     onToggleWatchLater: (VideoItem) -> Unit
@@ -179,7 +181,8 @@ fun YouTubeWatchOverlay(
                     onToggleFullscreen = onToggleFullscreen,
                     onMinimize = onMinimize,
                     onSwitchToWebPlayer = onSwitchToWebPlayer,
-                    onRetry = onRetry
+                    onRetry = onRetry,
+                    onOpenCast = { onOpenCast(video) }
                 )
             }
         }
@@ -241,6 +244,11 @@ fun YouTubeWatchOverlay(
                             icon = Icons.Default.Face,
                             label = "People",
                             onClick = { onOpenFaceTags(video) }
+                        )
+                        ActionPill(
+                            icon = Icons.Default.Cast,
+                            label = "Cast",
+                            onClick = { onOpenCast(video) }
                         )
                         ActionPill(
                             icon = Icons.Default.Share,
@@ -311,7 +319,8 @@ private fun NativeExoPlayerBox(
     onToggleFullscreen: () -> Unit,
     onMinimize: () -> Unit,
     onSwitchToWebPlayer: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onOpenCast: () -> Unit
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var speedMenuOpen by remember { mutableStateOf(false) }
@@ -486,6 +495,9 @@ private fun NativeExoPlayerBox(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    IconButton(onClick = onOpenCast) {
+                        Icon(Icons.Default.Cast, "Cast", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
                     Box {
                         IconButton(onClick = { speedMenuOpen = true }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -52,7 +52,6 @@ import com.myvtube.app.ui.theme.YtSurfaceElevated
 import com.myvtube.app.ui.theme.YtTextPrimary
 
 private enum class GoogleSource(val label: String, val startUrl: String) {
-    PHOTOS("Google Photos", "https://photos.google.com"),
     DRIVE("Google Drive", "https://drive.google.com/drive/my-drive")
 }
 
@@ -65,9 +64,9 @@ fun GoogleVideosBrowserSheet(
 ) {
     if (!isVisible) return
 
-    var selectedSource by remember { mutableStateOf(GoogleSource.PHOTOS) }
-    var currentUrl by remember { mutableStateOf(GoogleSource.PHOTOS.startUrl) }
-    var currentTitle by remember { mutableStateOf("Google Photos Video") }
+    var selectedSource by remember { mutableStateOf(GoogleSource.DRIVE) }
+    var currentUrl by remember { mutableStateOf(GoogleSource.DRIVE.startUrl) }
+    var currentTitle by remember { mutableStateOf("Google Drive Video") }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     Dialog(
@@ -201,7 +200,7 @@ fun GoogleVideosBrowserSheet(
                         onAddGoogleVideo(
                             currentUrl,
                             currentTitle,
-                            if (selectedSource == GoogleSource.PHOTOS) "GPHOTOS" else "GDRIVE"
+                            "GDRIVE"
                         )
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YtRed, contentColor = Color.White),

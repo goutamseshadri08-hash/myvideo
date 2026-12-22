@@ -1,10 +1,12 @@
 package com.myvtube.app
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -28,10 +30,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -131,6 +135,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
 
     val context = LocalContext.current
     var sourceChooserVisible by remember { mutableStateOf(false) }
+    var castTargetVideo by remember { mutableStateOf<com.myvtube.app.data.VideoItem?>(null) }
 
     val localVideoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -303,6 +308,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                 onSwitchToWebPlayer = viewModel::switchToWebPlayer,
                 onRetry = { playerState.currentVideo?.let(viewModel::playVideo) },
                 onOpenFaceTags = viewModel::openFaceTagSheet,
+                onOpenCast = { video -> castTargetVideo = video },
                 onSelectVideo = viewModel::playVideo,
                 onToggleFavorite = viewModel::toggleFavorite,
                 onToggleWatchLater = viewModel::toggleWatchLater
@@ -370,11 +376,12 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                     SourceOptionRow(
                         icon = Icons.Default.PhotoLibrary,
                         title = "Open Google Photos App",
-                        subtitle = "Pick videos directly from your installed Google Photos app",
+                        subtitle = "Pick videos by person (Search → People) or album in Google Photos",
                         onClick = {
                             sourceChooserVisible = false
                             val photosIntent = Intent(Intent.ACTION_PICK).apply {
                                 type = "video/*"
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                                 setPackage("com.google.android.apps.photos")
                             }
                             val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -386,7 +393,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                                 googlePhotosAppPicker.launch(photosIntent)
                             } catch (_: Exception) {
                                 googlePhotosAppPicker.launch(
-                                    Intent.createChooser(fallbackIntent, "Select Videos")
+                                    Intent.createChooser(fallbackIntent, "Select Videos from Photos")
                                 )
                             }
                         }
@@ -407,7 +414,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                     SourceOptionRow(
                         icon = Icons.Default.Link,
                         title = "Add Video by URL",
-                        subtitle = "Paste any direct video or webpage link",
+                        subtitle = "Scan a website or paste any video link",
                         onClick = {
                             sourceChooserVisible = false
                             viewModel.openAddLinkSheet()
@@ -416,11 +423,66 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.height(8.dp))
                     SourceOptionRow(
                         icon = Icons.Default.CloudQueue,
-                        title = "Browse Google Photos / Drive Web",
-                        subtitle = "Sign in to photos.google.com or drive.google.com",
+                        title = "Browse Google Drive",
+                        subtitle = "Sign in to drive.google.com",
                         onClick = {
                             sourceChooserVisible = false
                             viewModel.openGoogleBrowser()
+                        }
+                    )
+                }
+            }
+        }
+
+        // Cast to TV / Screen Sheet
+        val castVideo = castTargetVideo
+        if (castVideo != null) {
+            ModalBottomSheet(
+                onDismissRequest = { castTargetVideo = null },
+                containerColor = YtSurface,
+                contentColor = YtTextPrimary
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 28.dp)
+                ) {
+                    Text(
+                        text = "Cast Video",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YtTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.Cast,
+                        title = "Cast / Smart View (Wireless Display)",
+                        subtitle = "Mirror or cast your screen to a TV or Chromecast",
+                        onClick = {
+                            castTargetVideo = null
+                            try {
+                                context.startActivity(Intent("android.settings.CAST_SETTINGS"))
+                            } catch (_: ActivityNotFoundException) {
+                                context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.Tv,
+                        title = "Send Video to TV / Cast App",
+                        subtitle = "Open this stream in any installed TV/Cast player",
+                        onClick = {
+                            castTargetVideo = null
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(castVideo.streamUrl), "video/*")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            try {
+                                context.startActivity(Intent.createChooser(intent, "Cast video using"))
+                            } catch (_: Exception) {
+                            }
                         }
                     )
                 }
