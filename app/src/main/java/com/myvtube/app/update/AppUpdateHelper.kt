@@ -15,7 +15,7 @@ object AppUpdateHelper {
     private const val PREFS_NAME = "myvtube_prefs"
     private const val KEY_UPDATE_URL = "update_apk_url"
     private const val DEFAULT_UPDATE_URL =
-        "https://github.com/goutamseshadri08-hash/myvideo/releases/latest/download/app-debug.apk"
+        "https://github.com/goutamseshadri08-hash/myvideo/releases/download/latest/app-debug.apk"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
