@@ -26,6 +26,7 @@ import com.myvtube.app.ml.DetectedFaceCandidate
 import com.myvtube.app.ml.FaceRecognitionHelper
 import com.myvtube.app.network.ExtractedVideo
 import com.myvtube.app.network.VideoLinkExtractor
+import com.myvtube.app.network.WebViewVideoSniffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -333,11 +334,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _addLinkState.update { it.copy(isExtracting = true, error = null, candidates = emptyList()) }
             val result = VideoLinkExtractor.extract(raw)
+            val directOnly = result.candidates.filter { !it.isWebEmbed }
+
+            // If static HTML scan found no direct streams (or only web/embed fallback),
+            // run the live WebView JS & network sniffer to capture dynamically loaded videos.
+            val finalCandidates = if (directOnly.isEmpty()) {
+                val targetUrl = VideoLinkExtractor.extractUrlFromText(raw)
+                val sniffed = WebViewVideoSniffer.sniff(getApplication(), targetUrl)
+                if (sniffed.isNotEmpty()) {
+                    sniffed
+                } else {
+                    result.candidates
+                }
+            } else {
+                result.candidates
+            }
+
             _addLinkState.update {
                 it.copy(
                     isExtracting = false,
-                    candidates = result.candidates,
-                    error = result.errorMessage
+                    candidates = finalCandidates,
+                    error = if (finalCandidates.isEmpty()) result.errorMessage else null
                 )
             }
         }
