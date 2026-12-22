@@ -336,13 +336,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = VideoLinkExtractor.extract(raw)
             val directOnly = result.candidates.filter { !it.isWebEmbed }
 
-            // If static HTML scan found no direct streams (or only web/embed fallback),
+            // If static HTML scan found <= 1 video (or only web/embed fallback),
             // run the live WebView JS & network sniffer to capture dynamically loaded videos.
-            val finalCandidates = if (directOnly.isEmpty()) {
+            val finalCandidates = if (directOnly.isEmpty() || (result.candidates.size <= 1 && !raw.lowercase().endsWith(".mp4") && !raw.lowercase().endsWith(".m3u8"))) {
                 val targetUrl = VideoLinkExtractor.extractUrlFromText(raw)
                 val sniffed = WebViewVideoSniffer.sniff(getApplication(), targetUrl)
-                if (sniffed.isNotEmpty()) {
-                    sniffed
+                val merged = linkedMapOf<String, ExtractedVideo>()
+                sniffed.forEach { merged[it.streamUrl] = it }
+                result.candidates.filter { it.mediaType != "WEB" }.forEach { merged.putIfAbsent(it.streamUrl, it) }
+                if (merged.isNotEmpty()) {
+                    merged.values.take(50)
                 } else {
                     result.candidates
                 }

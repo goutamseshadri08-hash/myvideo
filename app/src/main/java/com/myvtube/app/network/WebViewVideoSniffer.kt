@@ -54,18 +54,25 @@ object WebViewVideoSniffer {
                 }
             }
 
-            fun addCandidate(streamUrl: String, title: String? = null, thumb: String? = null) {
+            fun addCandidate(
+                streamUrl: String,
+                title: String? = null,
+                thumb: String? = null,
+                isWebEmbed: Boolean = false,
+                customOriginalUrl: String? = null,
+                customMediaType: String? = null
+            ) {
                 val clean = streamUrl.trim()
                 if (!clean.startsWith("http")) return
                 if (found.containsKey(clean)) return
                 found[clean] = ExtractedVideo(
                     title = title?.takeIf { it.isNotBlank() } ?: pageTitle,
-                    originalUrl = pageUrl,
+                    originalUrl = customOriginalUrl ?: pageUrl,
                     streamUrl = clean,
                     thumbnailUrl = thumb?.takeIf { it.startsWith("http") },
                     sourceDomain = domain,
-                    mediaType = detectType(clean),
-                    isWebEmbed = false
+                    mediaType = customMediaType ?: if (isWebEmbed) "EMBED" else detectType(clean),
+                    isWebEmbed = isWebEmbed
                 )
             }
 
@@ -109,6 +116,32 @@ object WebViewVideoSniffer {
                                 results.push({url: val, title: title, thumb: ogImg});
                             }
                         });
+                    });
+                    document.querySelectorAll('a[href]').forEach(function(a) {
+                        var href = a.href || '';
+                        if (/\.(mp4|m3u8|mpd|webm|mov)(\?|$)/i.test(href)) {
+                            var t = (a.innerText || '').trim() || title;
+                            results.push({url: href, title: t, thumb: ogImg});
+                        }
+                        var ytMatch = href.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
+                        if (ytMatch) {
+                            var vid = ytMatch[1];
+                            var ytTitle = (a.getAttribute('title') || a.innerText || '').trim() || ('YouTube Video (' + vid + ')');
+                            results.push({
+                                url: 'https://www.youtube.com/embed/' + vid + '?autoplay=1&playsinline=1&rel=0',
+                                orig: 'https://www.youtube.com/watch?v=' + vid,
+                                title: ytTitle,
+                                thumb: 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg',
+                                embed: true,
+                                type: 'YOUTUBE'
+                            });
+                        }
+                    });
+                    document.querySelectorAll('iframe[src]').forEach(function(f) {
+                        var src = f.src || '';
+                        if (src.startsWith('http') && /(youtube|youtu\.be|vimeo|dailymotion|player|embed|video|stream)/i.test(src)) {
+                            results.push({url: src, title: title, thumb: ogImg, embed: true, type: 'EMBED'});
+                        }
                     });
                     return JSON.stringify(results);
                 })();
@@ -159,7 +192,10 @@ object WebViewVideoSniffer {
                                             addCandidate(
                                                 streamUrl = obj.optString("url"),
                                                 title = obj.optString("title"),
-                                                thumb = obj.optString("thumb")
+                                                thumb = obj.optString("thumb"),
+                                                isWebEmbed = obj.optBoolean("embed", false),
+                                                customOriginalUrl = obj.optString("orig").takeIf { it.isNotBlank() },
+                                                customMediaType = obj.optString("type").takeIf { it.isNotBlank() }
                                             )
                                         }
                                     } catch (_: Exception) {

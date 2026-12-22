@@ -65,7 +65,7 @@ object VideoLinkExtractor {
         val url = extractUrlFromText(rawInput)
         val domain = extractDomain(url)
 
-        // 1. Check YouTube links first
+        // 1. Check single YouTube video links first
         val youtubeId = extractYouTubeId(url)
         if (youtubeId != null) {
             val title = fetchPageTitle(url) ?: "YouTube Video ($youtubeId)"
@@ -82,6 +82,14 @@ object VideoLinkExtractor {
                     )
                 )
             )
+        }
+
+        // 1a. Check YouTube listing pages (homepage, channel, playlist, search)
+        if (domain.contains("youtube.com")) {
+            val ytList = extractYouTubeListingVideos(url)
+            if (ytList.isNotEmpty()) {
+                return@withContext ExtractionResult(candidates = ytList)
+            }
         }
 
         // 1b. Check Google Drive links
@@ -315,6 +323,47 @@ object VideoLinkExtractor {
             ExtractionResult(
                 errorMessage = e.localizedMessage ?: "Failed to scan link"
             )
+        }
+    }
+
+    private fun extractYouTubeListingVideos(url: String): List<ExtractedVideo> {
+        return try {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .build()
+            client.newCall(request).execute().use { response ->
+                val html = response.body?.string().orEmpty()
+                if (html.isBlank()) return emptyList()
+
+                val results = linkedMapOf<String, ExtractedVideo>()
+                val videoBlockRegex = Regex(
+                    """"videoId"\s*:\s*"([A-Za-z0-9_-]{11})".{0,500}?"title"\s*:\s*\{\s*(?:"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([^"]+)"|"simpleText"\s*:\s*"([^"]+)")""",
+                    RegexOption.DOT_MATCHES_ALL
+                )
+                videoBlockRegex.findAll(html).forEach { match ->
+                    val vid = match.groupValues[1]
+                    val rawTitle = match.groupValues[2].ifBlank { match.groupValues[3] }
+                        .replace("\\u0026", "&")
+                        .replace("\\\"", "\"")
+                        .trim()
+                    if (vid.isNotBlank() && !results.containsKey(vid)) {
+                        results[vid] = ExtractedVideo(
+                            title = rawTitle.ifBlank { "YouTube Video ($vid)" },
+                            originalUrl = "https://www.youtube.com/watch?v=$vid",
+                            streamUrl = "https://www.youtube.com/embed/$vid?autoplay=1&playsinline=1&rel=0",
+                            thumbnailUrl = "https://img.youtube.com/vi/$vid/hqdefault.jpg",
+                            sourceDomain = "youtube.com",
+                            mediaType = "YOUTUBE",
+                            isWebEmbed = true
+                        )
+                    }
+                }
+                results.values.take(50)
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
