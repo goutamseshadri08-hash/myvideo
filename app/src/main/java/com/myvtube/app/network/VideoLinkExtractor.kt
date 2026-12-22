@@ -252,6 +252,16 @@ object VideoLinkExtractor {
                     }
                 }
 
+                // <a href> links to video files
+                doc.select("a[href]").forEach { linkEl ->
+                    val href = linkEl.attr("abs:href")
+                    val lowerHref = href.lowercase()
+                    if (href.startsWith("http") && DIRECT_VIDEO_EXTENSIONS.any { lowerHref.contains(it) }) {
+                        val linkTitle = linkEl.text().trim().takeIf { it.isNotBlank() }
+                        addDirectCandidate(href, linkTitle)
+                    }
+                }
+
                 // JSON-LD / inline script URLs
                 JSON_CONTENT_URL_REGEX.findAll(body).forEach { match ->
                     val candidate = match.groupValues[1].replace("\\/", "/")
@@ -299,7 +309,7 @@ object VideoLinkExtractor {
                     )
                 }
 
-                ExtractionResult(candidates = foundStreams.values.take(15))
+                ExtractionResult(candidates = foundStreams.values.take(50))
             }
         } catch (e: Exception) {
             ExtractionResult(

@@ -68,7 +68,8 @@ fun AddLinkSheet(
     onDismiss: () -> Unit,
     onUrlChange: (String) -> Unit,
     onScan: () -> Unit,
-    onSave: (ExtractedVideo, String, Boolean) -> Unit
+    onSave: (ExtractedVideo, String, Boolean) -> Unit,
+    onSaveAll: (List<ExtractedVideo>) -> Unit
 ) {
     if (!state.isVisible) return
 
@@ -172,12 +173,29 @@ fun AddLinkSheet(
 
             if (state.candidates.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "Found ${state.candidates.size} video${if (state.candidates.size > 1) "s" else ""}",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = YtTextSecondary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Found ${state.candidates.size} video${if (state.candidates.size > 1) "s" else ""}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = YtTextSecondary
+                    )
+                    if (state.candidates.size > 1) {
+                        Button(
+                            onClick = { onSaveAll(state.candidates) },
+                            colors = ButtonDefaults.buttonColors(containerColor = YtRed, contentColor = Color.White),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add All (${state.candidates.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 LazyColumn(

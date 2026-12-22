@@ -367,6 +367,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun saveAllExtractedVideos(candidates: List<ExtractedVideo>) {
+        if (candidates.isEmpty()) return
+        viewModelScope.launch {
+            var firstSaved: VideoItem? = null
+            for (extracted in candidates) {
+                val item = VideoItem(
+                    title = extracted.title,
+                    originalUrl = extracted.originalUrl,
+                    streamUrl = extracted.streamUrl,
+                    thumbnailUrl = extracted.thumbnailUrl,
+                    sourceDomain = extracted.sourceDomain,
+                    mediaType = extracted.mediaType,
+                    isWebEmbed = extracted.isWebEmbed
+                )
+                val newId = repository.addVideo(item)
+                if (firstSaved == null) {
+                    firstSaved = item.copy(id = newId)
+                }
+            }
+            closeAddLinkSheet()
+            firstSaved?.let { playVideo(it) }
+        }
+    }
+
     @OptIn(UnstableApi::class)
     fun playVideo(video: VideoItem) {
         saveCurrentProgress()

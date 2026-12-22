@@ -3,6 +3,7 @@ package com.myvtube.app
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -136,6 +137,26 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.addLocalVideos(uris)
+        }
+    }
+
+    val googlePhotosAppPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val pickedUris = mutableListOf<Uri>()
+            data?.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i)?.uri?.let { pickedUris.add(it) }
+                }
+            }
+            if (pickedUris.isEmpty()) {
+                data?.data?.let { pickedUris.add(it) }
+            }
+            if (pickedUris.isNotEmpty()) {
+                viewModel.addLocalVideos(pickedUris)
+            }
         }
     }
 
@@ -294,7 +315,8 @@ fun MyVTubeApp(viewModel: MainViewModel) {
             onDismiss = viewModel::closeAddLinkSheet,
             onUrlChange = viewModel::updateAddLinkInput,
             onScan = viewModel::scanLink,
-            onSave = viewModel::saveExtractedVideo
+            onSave = viewModel::saveExtractedVideo,
+            onSaveAll = viewModel::saveAllExtractedVideos
         )
 
         // Google Photos / Drive Browser
@@ -347,8 +369,33 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.height(12.dp))
                     SourceOptionRow(
                         icon = Icons.Default.PhotoLibrary,
-                        title = "Select from Photos / Gallery App",
-                        subtitle = "Pick videos from your device or Google Photos app (stays 100% local)",
+                        title = "Open Google Photos App",
+                        subtitle = "Pick videos directly from your installed Google Photos app",
+                        onClick = {
+                            sourceChooserVisible = false
+                            val photosIntent = Intent(Intent.ACTION_PICK).apply {
+                                type = "video/*"
+                                setPackage("com.google.android.apps.photos")
+                            }
+                            val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                type = "video/*"
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                            }
+                            try {
+                                googlePhotosAppPicker.launch(photosIntent)
+                            } catch (_: Exception) {
+                                googlePhotosAppPicker.launch(
+                                    Intent.createChooser(fallbackIntent, "Select Videos")
+                                )
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.VideoLibrary,
+                        title = "Select from Device Gallery",
+                        subtitle = "Pick multiple videos from local storage (stays 100% local)",
                         onClick = {
                             sourceChooserVisible = false
                             localVideoPicker.launch(
