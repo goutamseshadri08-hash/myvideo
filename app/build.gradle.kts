@@ -13,8 +13,9 @@ android {
         applicationId = "com.myvtube.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        val ghRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = (ghRunNumber ?: 1) + 1
+        versionName = if (ghRunNumber != null) "1.0.$ghRunNumber" else "1.0.dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

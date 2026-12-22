@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.pm.PackageInfoCompat
 import com.myvtube.app.ui.theme.YtBackground
 import com.myvtube.app.ui.theme.YtRed
 import com.myvtube.app.ui.theme.YtSurface
@@ -50,6 +51,15 @@ fun UpdateSheet(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currentVersionLabel = remember(context) {
+        try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val code = PackageInfoCompat.getLongVersionCode(info)
+            "Installed: v${info.versionName} (build $code)"
+        } catch (_: Exception) {
+            "Installed: v1.0"
+        }
+    }
     var url by remember { mutableStateOf(AppUpdateHelper.getSavedUpdateUrl(context)) }
     var isDownloading by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(0) }
@@ -71,6 +81,13 @@ fun UpdateSheet(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = YtTextPrimary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = currentVersionLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = YtRed
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(

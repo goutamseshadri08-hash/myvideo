@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
@@ -58,9 +59,9 @@ object FaceRecognitionHelper {
             downloadBitmap(video.thumbnailUrl)?.let { frames.add(it) }
         }
 
-        // 2. Try extracting video frames if direct stream
-        if (!video.isWebEmbed && video.streamUrl.startsWith("http")) {
-            extractVideoFrames(video.streamUrl, video.originalUrl).forEach { frames.add(it) }
+        // 2. Try extracting video frames if direct stream or local content:// URI
+        if (!video.isWebEmbed && (video.streamUrl.startsWith("http") || video.streamUrl.startsWith("content://"))) {
+            extractVideoFrames(context, video.streamUrl, video.originalUrl).forEach { frames.add(it) }
         }
 
         if (frames.isEmpty()) return@withContext emptyList()
@@ -120,17 +121,21 @@ object FaceRecognitionHelper {
         }
     }
 
-    private fun extractVideoFrames(streamUrl: String, refererUrl: String): List<Bitmap> {
+    private fun extractVideoFrames(context: Context, streamUrl: String, refererUrl: String): List<Bitmap> {
         val frames = mutableListOf<Bitmap>()
         val retriever = MediaMetadataRetriever()
         try {
-            val headers = mutableMapOf(
-                "User-Agent" to "Mozilla/5.0 (Linux; Android 14) Chrome/131.0.0.0 Mobile Safari/537.36"
-            )
-            if (refererUrl.startsWith("http")) {
-                headers["Referer"] = refererUrl
+            if (streamUrl.startsWith("content://")) {
+                retriever.setDataSource(context, Uri.parse(streamUrl))
+            } else {
+                val headers = mutableMapOf(
+                    "User-Agent" to "Mozilla/5.0 (Linux; Android 14) Chrome/131.0.0.0 Mobile Safari/537.36"
+                )
+                if (refererUrl.startsWith("http")) {
+                    headers["Referer"] = refererUrl
+                }
+                retriever.setDataSource(streamUrl, headers)
             }
-            retriever.setDataSource(streamUrl, headers)
             listOf(2_000_000L, 6_000_000L).forEach { timeUs ->
                 retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let {
                     frames.add(it)

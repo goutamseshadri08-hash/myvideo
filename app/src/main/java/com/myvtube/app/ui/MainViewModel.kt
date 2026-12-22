@@ -1,6 +1,10 @@
 package com.myvtube.app.ui
 
 import android.app.Application
+import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.annotation.OptIn
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,6 +23,7 @@ import com.myvtube.app.ml.DetectedFaceCandidate
 import com.myvtube.app.ml.FaceRecognitionHelper
 import com.myvtube.app.network.ExtractedVideo
 import com.myvtube.app.network.VideoLinkExtractor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class MainTab { HOME, LIBRARY }
 enum class FeedFilter(val label: String) {
@@ -128,7 +134,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         videos.filter { video ->
             val matchesFilter = when (filter) {
                 FeedFilter.ALL -> true
-                FeedFilter.VIDEOS -> video.mediaType in listOf("MP4", "WEBM", "MKV", "VIDEO")
+                FeedFilter.VIDEOS -> video.mediaType in listOf("MP4", "WEBM", "MKV", "VIDEO", "LOCAL")
                 FeedFilter.STREAMS -> video.mediaType in listOf("HLS", "DASH")
                 FeedFilter.WEB -> video.isWebEmbed
                 FeedFilter.FAVORITES -> video.isFavorite
@@ -518,6 +524,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeGoogleBrowser() {
         _googleBrowserVisible.value = false
+    }
+
+    fun addLocalVideos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val appContext = getApplication<Application>()
+        viewModelScope.launch {
+            var firstAdded: VideoItem? = null
+            withContext(Dispatchers.IO) {
+                for (uri in uris) {
+                    try {
+                        appContext.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {
+                        // Some pickers grant temporary permission without persistable flag
+                    }
+
+                    var displayName = "Local Video"
+                    appContext.contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (idx >= 0) {
+                                displayName = cursor.getString(idx)
+                                    ?.substringBeforeLast('.')
+                                    ?.takeIf { it.isNotBlank() } ?: displayName
+                            }
+                        }
+                    }
+
+                    var durationMs = 0L
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(appContext, uri)
+                        durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            ?.toLongOrNull() ?: 0L
+                    } catch (_: Exception) {
+                    } finally {
+                        try {
+                            retriever.release()
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    val uriStr = uri.toString()
+                    val item = VideoItem(
+                        title = displayName,
+                        originalUrl = uriStr,
+                        streamUrl = uriStr,
+                        thumbnailUrl = null,
+                        sourceDomain = "Photos / Device",
+                        mediaType = "LOCAL",
+                        isWebEmbed = false,
+                        durationMs = durationMs
+                    )
+                    val id = repository.addVideo(item)
+                    if (firstAdded == null) {
+                        firstAdded = item.copy(id = id)
+                    }
+                }
+            }
+            firstAdded?.let { playVideo(it) }
+        }
     }
 
     fun saveGoogleVideo(url: String, title: String, mediaType: String) {

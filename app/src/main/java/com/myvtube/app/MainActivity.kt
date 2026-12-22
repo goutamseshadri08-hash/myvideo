@@ -5,22 +5,35 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -30,9 +43,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -48,7 +70,9 @@ import com.myvtube.app.ui.screens.HomeScreen
 import com.myvtube.app.ui.screens.LibraryScreen
 import com.myvtube.app.ui.theme.MyVTubeTheme
 import com.myvtube.app.ui.theme.YtBackground
+import com.myvtube.app.ui.theme.YtRed
 import com.myvtube.app.ui.theme.YtSurface
+import com.myvtube.app.ui.theme.YtSurfaceElevated
 import com.myvtube.app.ui.theme.YtTextPrimary
 import com.myvtube.app.ui.theme.YtTextSecondary
 
@@ -82,6 +106,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyVTubeApp(viewModel: MainViewModel) {
     val selectedTab by viewModel.selectedTab.collectAsState()
@@ -103,6 +128,15 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     val taggedPeople by viewModel.taggedPeopleForTargetVideo.collectAsState()
 
     val context = LocalContext.current
+    var sourceChooserVisible by remember { mutableStateOf(false) }
+
+    val localVideoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.addLocalVideos(uris)
+        }
+    }
 
     // Handle fullscreen landscape orientation & system bars
     DisposableEffect(playerState.isFullscreen) {
@@ -211,7 +245,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                         onToggleSearch = viewModel::setSearchActive,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onOpenAddLink = { viewModel.openAddLinkSheet() },
-                        onOpenGoogleVideos = viewModel::openGoogleBrowser,
+                        onOpenGoogleVideos = { sourceChooserVisible = true },
                         onOpenUpdate = viewModel::openUpdateSheet,
                         onPlayVideo = viewModel::playVideo,
                         onToggleFavorite = viewModel::toggleFavorite,
@@ -289,5 +323,83 @@ fun MyVTubeApp(viewModel: MainViewModel) {
             onTagExistingPerson = viewModel::tagExistingPerson,
             onUntagPerson = viewModel::untagPerson
         )
+
+        // Photos / Video Source Chooser Sheet
+        if (sourceChooserVisible) {
+            ModalBottomSheet(
+                onDismissRequest = { sourceChooserVisible = false },
+                containerColor = YtSurface,
+                contentColor = YtTextPrimary
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 28.dp)
+                ) {
+                    Text(
+                        text = "Add from Photos or Link",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YtTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.PhotoLibrary,
+                        title = "Select from Photos / Gallery App",
+                        subtitle = "Pick videos from your device or Google Photos app (stays 100% local)",
+                        onClick = {
+                            sourceChooserVisible = false
+                            localVideoPicker.launch(arrayOf("video/*"))
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.Link,
+                        title = "Add Video by URL",
+                        subtitle = "Paste any direct video or webpage link",
+                        onClick = {
+                            sourceChooserVisible = false
+                            viewModel.openAddLinkSheet()
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SourceOptionRow(
+                        icon = Icons.Default.CloudQueue,
+                        title = "Browse Google Photos / Drive Web",
+                        subtitle = "Sign in to photos.google.com or drive.google.com",
+                        onClick = {
+                            sourceChooserVisible = false
+                            viewModel.openGoogleBrowser()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceOptionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(YtSurfaceElevated)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = YtRed)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(title, color = YtTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = YtTextSecondary, fontSize = 12.sp)
+        }
     }
 }
