@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,12 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Lock
@@ -39,9 +42,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -52,24 +57,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.myvtube.app.data.PersonEntity
 import com.myvtube.app.data.VideoItem
+import com.myvtube.app.ui.AppLayout
 import com.myvtube.app.ui.FeedFilter
+import com.myvtube.app.ui.components.NetflixVideoCard
 import com.myvtube.app.ui.components.PersonAvatar
+import com.myvtube.app.ui.components.VideoThumbnail
 import com.myvtube.app.ui.components.YouTubeVideoCard
-import com.myvtube.app.ui.theme.YtBackground
-import com.myvtube.app.ui.theme.YtDivider
-import com.myvtube.app.ui.theme.YtRed
-import com.myvtube.app.ui.theme.YtSurfaceElevated
-import com.myvtube.app.ui.theme.YtTextPrimary
-import com.myvtube.app.ui.theme.YtTextSecondary
+import com.myvtube.app.ui.theme.LocalAppColors
 
 @Composable
 fun HomeScreen(
+    appLayout: AppLayout,
     videos: List<VideoItem>,
     people: List<PersonEntity>,
     selectedPersonId: Long?,
     selectedFilter: FeedFilter,
     isSearchActive: Boolean,
     searchQuery: String,
+    onToggleLayout: () -> Unit,
     onSelectPerson: (Long?) -> Unit,
     onSelectFilter: (FeedFilter) -> Unit,
     onToggleSearch: (Boolean) -> Unit,
@@ -86,13 +91,15 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
+    val colors = LocalAppColors.current
+    val isNetflix = appLayout == AppLayout.NETFLIX
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(YtBackground)
+            .background(colors.background)
     ) {
-        // YouTube-style Top Bar
+        // Top Bar
         if (isSearchActive) {
             Row(
                 modifier = Modifier
@@ -103,20 +110,20 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Search your videos...", color = YtTextSecondary) },
+                    placeholder = { Text("Search your videos...", color = colors.textSecondary) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(onClick = { onToggleSearch(false) }) {
-                            Icon(Icons.Default.Close, "Close search", tint = YtTextPrimary)
+                            Icon(Icons.Default.Close, "Close search", tint = colors.textPrimary)
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = YtRed,
-                        unfocusedBorderColor = YtSurfaceElevated,
-                        focusedTextColor = YtTextPrimary,
-                        unfocusedTextColor = YtTextPrimary,
-                        focusedContainerColor = YtSurfaceElevated,
-                        unfocusedContainerColor = YtSurfaceElevated
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.surfaceElevated,
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary,
+                        focusedContainerColor = colors.surfaceElevated,
+                        unfocusedContainerColor = colors.surfaceElevated
                     ),
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -129,46 +136,91 @@ fun HomeScreen(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // YouTube-style Play Logo
-                Box(
-                    modifier = Modifier
-                        .size(width = 32.dp, height = 22.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(YtRed),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                if (isNetflix) {
+                    // Netflix-style "N" Badge
+                    Box(
+                        modifier = Modifier
+                            .size(width = 28.dp, height = 28.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(colors.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "N",
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "MyVTube",
+                        color = colors.textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp
+                    )
+                } else {
+                    // YouTube-style Play Logo
+                    Box(
+                        modifier = Modifier
+                            .size(width = 32.dp, height = 22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(colors.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "MyVTube",
+                        color = colors.textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
                     )
                 }
+
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "MyVTube",
-                    color = YtTextPrimary,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
-                )
+
+                // Instant Layout Switcher Pill
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceElevated)
+                        .border(1.dp, colors.accent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onToggleLayout)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isNetflix) "Netflix" else "YouTube",
+                        color = colors.textPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                IconButton(onClick = onOpenGoogleVideos) {
-                    Icon(Icons.Default.CloudQueue, "Google Videos", tint = YtTextPrimary)
+                IconButton(onClick = onOpenGoogleVideos, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.CloudQueue, "Google Videos", tint = colors.textPrimary, modifier = Modifier.size(21.dp))
                 }
-                IconButton(onClick = onOpenAddLink) {
-                    Icon(Icons.Default.Add, "Add link", tint = YtTextPrimary)
+                IconButton(onClick = onOpenAddLink, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.Add, "Add link", tint = colors.textPrimary, modifier = Modifier.size(22.dp))
                 }
-                IconButton(onClick = { onToggleSearch(true) }) {
-                    Icon(Icons.Default.Search, "Search", tint = YtTextPrimary)
+                IconButton(onClick = { onToggleSearch(true) }, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.Search, "Search", tint = colors.textPrimary, modifier = Modifier.size(21.dp))
                 }
-                IconButton(onClick = onOpenSecurity) {
-                    Icon(Icons.Default.Lock, "Lock & Vault", tint = YtTextPrimary)
+                IconButton(onClick = onOpenSecurity, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.Lock, "Lock & Vault", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = onOpenUpdate) {
-                    Icon(Icons.Default.SystemUpdate, "Update App", tint = YtTextPrimary)
+                IconButton(onClick = onOpenUpdate, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Default.SystemUpdate, "Update App", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -183,16 +235,24 @@ fun HomeScreen(
         ) {
             FeedFilter.entries.forEach { filter ->
                 val selected = filter == selectedFilter
+                val chipShape = if (isNetflix) RoundedCornerShape(20.dp) else RoundedCornerShape(8.dp)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) YtTextPrimary else YtSurfaceElevated)
+                        .clip(chipShape)
+                        .background(if (selected) colors.textPrimary else colors.surfaceElevated)
+                        .then(
+                            if (isNetflix && !selected) {
+                                Modifier.border(0.5.dp, colors.divider, chipShape)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .clickable { onSelectFilter(filter) }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
                         text = filter.label,
-                        color = if (selected) YtBackground else YtTextPrimary,
+                        color = if (selected) colors.background else colors.textPrimary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -200,7 +260,7 @@ fun HomeScreen(
             }
         }
 
-        HorizontalDivider(color = YtDivider, thickness = 0.5.dp)
+        HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
 
         if (people.isNotEmpty()) {
             Row(
@@ -222,7 +282,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .then(
-                                    if (isSelected) Modifier.border(2.dp, YtRed, CircleShape) else Modifier
+                                    if (isSelected) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier
                                 )
                                 .padding(2.dp)
                         ) {
@@ -231,7 +291,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = person.name,
-                            color = if (isSelected) YtRed else YtTextSecondary,
+                            color = if (isSelected) colors.accent else colors.textSecondary,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -239,7 +299,7 @@ fun HomeScreen(
                     }
                 }
             }
-            HorizontalDivider(color = YtDivider, thickness = 0.5.dp)
+            HorizontalDivider(color = colors.divider, thickness = 0.5.dp)
         }
 
         if (videos.isEmpty()) {
@@ -253,7 +313,7 @@ fun HomeScreen(
                     Icon(
                         imageVector = Icons.Default.VideoLibrary,
                         contentDescription = null,
-                        tint = YtTextSecondary,
+                        tint = colors.textSecondary,
                         modifier = Modifier.size(64.dp)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
@@ -263,22 +323,22 @@ fun HomeScreen(
                         } else {
                             "No videos match this filter"
                         },
-                        color = YtTextPrimary,
+                        color = colors.textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Paste any direct video link (.mp4, .m3u8) or webpage with videos to watch in a YouTube-style player.",
-                        color = YtTextSecondary,
+                        text = "Paste any direct video link (.mp4, .m3u8) or webpage with videos to watch.",
+                        color = colors.textSecondary,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     Button(
                         onClick = onOpenAddLink,
-                        colors = ButtonDefaults.buttonColors(containerColor = YtRed, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = Color.White),
                         shape = RoundedCornerShape(24.dp)
                     ) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
@@ -287,6 +347,18 @@ fun HomeScreen(
                     }
                 }
             }
+        } else if (isNetflix) {
+            NetflixHomeFeed(
+                videos = videos,
+                showHero = selectedFilter == FeedFilter.ALL && searchQuery.isBlank() && selectedPersonId == null,
+                isFiltered = selectedFilter != FeedFilter.ALL || searchQuery.isNotBlank() || selectedPersonId != null,
+                onPlayVideo = onPlayVideo,
+                onToggleFavorite = onToggleFavorite,
+                onToggleWatchLater = onToggleWatchLater,
+                onToggleHidden = onToggleHidden,
+                onCopyUrl = { video -> clipboard.setText(AnnotatedString(video.streamUrl)) },
+                onDeleteVideo = onDeleteVideo
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -307,3 +379,301 @@ fun HomeScreen(
         }
     }
 }
+
+@Composable
+private fun NetflixHomeFeed(
+    videos: List<VideoItem>,
+    showHero: Boolean,
+    isFiltered: Boolean,
+    onPlayVideo: (VideoItem) -> Unit,
+    onToggleFavorite: (VideoItem) -> Unit,
+    onToggleWatchLater: (VideoItem) -> Unit,
+    onToggleHidden: (VideoItem) -> Unit,
+    onCopyUrl: (VideoItem) -> Unit,
+    onDeleteVideo: (VideoItem) -> Unit
+) {
+    val colors = LocalAppColors.current
+
+    val heroVideo = remember(videos) {
+        videos.firstOrNull { it.isFavorite } ?: videos.first()
+    }
+    val continueWatching = remember(videos) {
+        videos.filter { it.lastWatchedAt > 0L || it.lastPositionMs > 0L }
+            .sortedByDescending { it.lastWatchedAt }
+    }
+    val myList = remember(videos) { videos.filter { it.isWatchLater } }
+    val favorites = remember(videos) { videos.filter { it.isFavorite } }
+    val recentlyAdded = remember(videos) { videos.sortedByDescending { it.addedAt } }
+    val standardVideos = remember(videos) {
+        videos.filter { it.mediaType in listOf("MP4", "WEBM", "MKV", "VIDEO", "LOCAL") }
+    }
+    val streamsAndWeb = remember(videos) {
+        videos.filter { it.mediaType in listOf("HLS", "DASH") || it.isWebEmbed }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 84.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        if (showHero) {
+            item(key = "nf_hero") {
+                NetflixHeroBanner(
+                    video = heroVideo,
+                    onPlay = { onPlayVideo(heroVideo) },
+                    onToggleMyList = { onToggleWatchLater(heroVideo) }
+                )
+            }
+        }
+
+        if (isFiltered) {
+            item(key = "nf_filtered") {
+                NetflixCarouselSection(
+                    title = "Results (${videos.size})",
+                    videos = videos,
+                    onPlayVideo = onPlayVideo,
+                    onToggleFavorite = onToggleFavorite,
+                    onToggleWatchLater = onToggleWatchLater,
+                    onToggleHidden = onToggleHidden,
+                    onCopyUrl = onCopyUrl,
+                    onDeleteVideo = onDeleteVideo
+                )
+            }
+        } else {
+            if (continueWatching.isNotEmpty()) {
+                item(key = "nf_continue") {
+                    NetflixCarouselSection(
+                        title = "Continue Watching",
+                        videos = continueWatching,
+                        onPlayVideo = onPlayVideo,
+                        onToggleFavorite = onToggleFavorite,
+                        onToggleWatchLater = onToggleWatchLater,
+                        onToggleHidden = onToggleHidden,
+                        onCopyUrl = onCopyUrl,
+                        onDeleteVideo = onDeleteVideo
+                    )
+                }
+            }
+
+            if (myList.isNotEmpty()) {
+                item(key = "nf_mylist") {
+                    NetflixCarouselSection(
+                        title = "My List",
+                        videos = myList,
+                        onPlayVideo = onPlayVideo,
+                        onToggleFavorite = onToggleFavorite,
+                        onToggleWatchLater = onToggleWatchLater,
+                        onToggleHidden = onToggleHidden,
+                        onCopyUrl = onCopyUrl,
+                        onDeleteVideo = onDeleteVideo
+                    )
+                }
+            }
+
+            if (favorites.isNotEmpty()) {
+                item(key = "nf_favorites") {
+                    NetflixCarouselSection(
+                        title = "Top Favorites",
+                        videos = favorites,
+                        onPlayVideo = onPlayVideo,
+                        onToggleFavorite = onToggleFavorite,
+                        onToggleWatchLater = onToggleWatchLater,
+                        onToggleHidden = onToggleHidden,
+                        onCopyUrl = onCopyUrl,
+                        onDeleteVideo = onDeleteVideo
+                    )
+                }
+            }
+
+            item(key = "nf_recent") {
+                NetflixCarouselSection(
+                    title = "Recently Added",
+                    videos = recentlyAdded,
+                    onPlayVideo = onPlayVideo,
+                    onToggleFavorite = onToggleFavorite,
+                    onToggleWatchLater = onToggleWatchLater,
+                    onToggleHidden = onToggleHidden,
+                    onCopyUrl = onCopyUrl,
+                    onDeleteVideo = onDeleteVideo
+                )
+            }
+
+            if (standardVideos.isNotEmpty() && standardVideos.size < videos.size) {
+                item(key = "nf_videos") {
+                    NetflixCarouselSection(
+                        title = "Videos",
+                        videos = standardVideos,
+                        onPlayVideo = onPlayVideo,
+                        onToggleFavorite = onToggleFavorite,
+                        onToggleWatchLater = onToggleWatchLater,
+                        onToggleHidden = onToggleHidden,
+                        onCopyUrl = onCopyUrl,
+                        onDeleteVideo = onDeleteVideo
+                    )
+                }
+            }
+
+            if (streamsAndWeb.isNotEmpty()) {
+                item(key = "nf_streams") {
+                    NetflixCarouselSection(
+                        title = "Streams & Web",
+                        videos = streamsAndWeb,
+                        onPlayVideo = onPlayVideo,
+                        onToggleFavorite = onToggleFavorite,
+                        onToggleWatchLater = onToggleWatchLater,
+                        onToggleHidden = onToggleHidden,
+                        onCopyUrl = onCopyUrl,
+                        onDeleteVideo = onDeleteVideo
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetflixHeroBanner(
+    video: VideoItem,
+    onPlay: () -> Unit,
+    onToggleMyList: () -> Unit
+) {
+    val colors = LocalAppColors.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .aspectRatio(16f / 10f)
+            .clip(RoundedCornerShape(14.dp))
+            .border(0.5.dp, colors.divider, RoundedCornerShape(14.dp))
+            .clickable(onClick = onPlay)
+    ) {
+        VideoThumbnail(
+            video = video,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.1f),
+                            Color.Black.copy(alpha = 0.45f),
+                            Color.Black.copy(alpha = 0.92f)
+                        )
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            Text(
+                text = "FEATURED • ${video.mediaType}",
+                color = colors.accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = video.title,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = video.sourceDomain,
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onPlay,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Play", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                Button(
+                    onClick = onToggleMyList,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.surfaceHighlight.copy(alpha = 0.85f),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = if (video.isWatchLater) Icons.Default.Check else Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (video.isWatchLater) "In My List" else "My List",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetflixCarouselSection(
+    title: String,
+    videos: List<VideoItem>,
+    onPlayVideo: (VideoItem) -> Unit,
+    onToggleFavorite: (VideoItem) -> Unit,
+    onToggleWatchLater: (VideoItem) -> Unit,
+    onToggleHidden: (VideoItem) -> Unit,
+    onCopyUrl: (VideoItem) -> Unit,
+    onDeleteVideo: (VideoItem) -> Unit
+) {
+    val colors = LocalAppColors.current
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(videos, key = { "${title}_${it.id}" }) { video ->
+                NetflixVideoCard(
+                    video = video,
+                    onPlay = { onPlayVideo(video) },
+                    onToggleFavorite = { onToggleFavorite(video) },
+                    onToggleWatchLater = { onToggleWatchLater(video) },
+                    onToggleHidden = { onToggleHidden(video) },
+                    onCopyUrl = { onCopyUrl(video) },
+                    onDelete = { onDeleteVideo(video) }
+                )
+            }
+        }
+    }
+}
+

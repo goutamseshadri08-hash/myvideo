@@ -54,6 +54,7 @@ import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import com.myvtube.app.data.VideoItem
+import com.myvtube.app.ui.theme.LocalAppColors
 import com.myvtube.app.ui.theme.YtRed
 import com.myvtube.app.ui.theme.YtSurfaceElevated
 import com.myvtube.app.ui.theme.YtTextPrimary
@@ -125,6 +126,7 @@ fun VideoThumbnail(
 
         // Red watch progress bar at bottom of thumbnail
         if (video.durationMs > 0L && video.lastPositionMs > 0L) {
+            val accentColor = LocalAppColors.current.accent
             val fraction = (video.lastPositionMs.toFloat() / video.durationMs.toFloat()).coerceIn(0f, 1f)
             Box(
                 modifier = Modifier
@@ -137,7 +139,7 @@ fun VideoThumbnail(
                     modifier = Modifier
                         .fillMaxWidth(fraction)
                         .height(3.dp)
-                        .background(YtRed)
+                        .background(accentColor)
                 )
             }
         }
@@ -316,17 +318,175 @@ fun YouTubeVideoCard(
 }
 
 @Composable
+fun NetflixVideoCard(
+    video: VideoItem,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleWatchLater: () -> Unit,
+    onToggleHidden: () -> Unit = {},
+    onCopyUrl: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalAppColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .width(204.dp)
+            .clickable(onClick = onPlay)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.surfaceElevated)
+        ) {
+            VideoThumbnail(
+                video = video,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+            ) {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.background(colors.surfaceElevated)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play", color = colors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = colors.textPrimary) },
+                        onClick = {
+                            menuExpanded = false
+                            onPlay()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (video.isFavorite) "Remove Favorite" else "Add to Favorites",
+                                color = colors.textPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (video.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                null,
+                                tint = if (video.isFavorite) colors.accent else colors.textPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleFavorite()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (video.isWatchLater) "Remove from My List" else "Add to My List",
+                                color = colors.textPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (video.isWatchLater) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                null,
+                                tint = colors.textPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleWatchLater()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (video.isHidden) "Unhide (Move to Home)" else "Hide (Private Vault)",
+                                color = colors.textPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (video.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                null,
+                                tint = colors.textPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleHidden()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Copy Link", color = colors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = colors.textPrimary) },
+                        onClick = {
+                            menuExpanded = false
+                            onCopyUrl()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = Color(0xFFFF6B6B)) },
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF6B6B)) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = video.title,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "${video.sourceDomain} • ${video.mediaType}",
+            color = colors.textSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun UpNextVideoRow(
     video: VideoItem,
     isCurrentlyPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalAppColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .background(if (isCurrentlyPlaying) YtSurfaceElevated.copy(alpha = 0.6f) else Color.Transparent)
+            .background(if (isCurrentlyPlaying) colors.surfaceElevated.copy(alpha = 0.6f) else Color.Transparent)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -346,7 +506,7 @@ fun UpNextVideoRow(
         ) {
             Text(
                 text = video.title,
-                color = if (isCurrentlyPlaying) YtRed else YtTextPrimary,
+                color = if (isCurrentlyPlaying) colors.accent else colors.textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
@@ -355,7 +515,7 @@ fun UpNextVideoRow(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "${video.sourceDomain} • ${video.mediaType}",
-                color = YtTextSecondary,
+                color = colors.textSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

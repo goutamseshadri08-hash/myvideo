@@ -96,17 +96,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.myvtube.app.data.VideoItem
+import com.myvtube.app.ui.AppLayout
 import com.myvtube.app.ui.PlayerUiState
 import com.myvtube.app.ui.components.UpNextVideoRow
 import com.myvtube.app.ui.components.VideoThumbnail
 import com.myvtube.app.ui.components.formatDuration
-import com.myvtube.app.ui.theme.YtBackground
-import com.myvtube.app.ui.theme.YtDivider
-import com.myvtube.app.ui.theme.YtRed
-import com.myvtube.app.ui.theme.YtSurface
-import com.myvtube.app.ui.theme.YtSurfaceElevated
-import com.myvtube.app.ui.theme.YtTextPrimary
-import com.myvtube.app.ui.theme.YtTextSecondary
+import com.myvtube.app.ui.theme.LocalAppColors
+import com.myvtube.app.ui.theme.LocalAppLayout
 import kotlinx.coroutines.delay
 
 @Composable
@@ -135,6 +131,8 @@ fun YouTubeWatchOverlay(
     val video = playerState.currentVideo ?: return
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val colors = LocalAppColors.current
+    val isNetflix = LocalAppLayout.current == AppLayout.NETFLIX
 
     BackHandler(enabled = playerState.isExpanded) {
         if (playerState.isFullscreen) {
@@ -147,7 +145,7 @@ fun YouTubeWatchOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(YtBackground)
+            .background(colors.background)
             .then(if (!playerState.isFullscreen) Modifier.statusBarsPadding() else Modifier)
     ) {
         // Video Player Surface (16:9 in portrait, full screen in fullscreen)
@@ -199,7 +197,7 @@ fun YouTubeWatchOverlay(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(YtBackground)
+                    .background(colors.background)
             ) {
                 item {
                     Column(
@@ -209,22 +207,22 @@ fun YouTubeWatchOverlay(
                     ) {
                         Text(
                             text = video.title,
-                            color = YtTextPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            fontSize = if (isNetflix) 20.sp else 18.sp,
+                            fontWeight = if (isNetflix) FontWeight.ExtraBold else FontWeight.Bold,
                             lineHeight = 24.sp
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "${video.sourceDomain} • ${video.mediaType} • ${video.originalUrl}",
-                            color = YtTextSecondary,
+                            color = colors.textSecondary,
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Action Pills Row (YouTube style)
+                    // Action Pills Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,12 +233,16 @@ fun YouTubeWatchOverlay(
                         ActionPill(
                             icon = if (video.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             label = if (video.isFavorite) "Favorited" else "Favorite",
-                            tint = if (video.isFavorite) YtRed else YtTextPrimary,
+                            tint = if (video.isFavorite) colors.accent else colors.textPrimary,
                             onClick = { onToggleFavorite(video) }
                         )
                         ActionPill(
                             icon = if (video.isWatchLater) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            label = if (video.isWatchLater) "Saved" else "Watch Later",
+                            label = if (isNetflix) {
+                                if (video.isWatchLater) "In My List" else "My List"
+                            } else {
+                                if (video.isWatchLater) "Saved" else "Watch Later"
+                            },
                             onClick = { onToggleWatchLater(video) }
                         )
                         ActionPill(
@@ -286,12 +288,12 @@ fun YouTubeWatchOverlay(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = YtDivider)
+                    HorizontalDivider(color = colors.divider)
 
                     if (upNextList.isNotEmpty()) {
                         Text(
-                            text = "Up Next",
-                            color = YtTextPrimary,
+                            text = if (isNetflix) "More Like This" else "Up Next",
+                            color = colors.textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -330,6 +332,8 @@ private fun NativeExoPlayerBox(
     onRetry: () -> Unit,
     onOpenCast: () -> Unit
 ) {
+    val colors = LocalAppColors.current
+    val isNetflix = LocalAppLayout.current == AppLayout.NETFLIX
     var controlsVisible by remember { mutableStateOf(true) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var seekFeedback by remember { mutableStateOf<String?>(null) }
@@ -445,13 +449,13 @@ private fun NativeExoPlayerBox(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onRetry,
-                            colors = ButtonDefaults.buttonColors(containerColor = YtSurfaceElevated)
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceElevated)
                         ) {
                             Text("Retry", color = Color.White, fontSize = 12.sp)
                         }
                         Button(
                             onClick = onSwitchToWebPlayer,
-                            colors = ButtonDefaults.buttonColors(containerColor = YtRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
                         ) {
                             Text("Play in Web Player", color = Color.White, fontSize = 12.sp)
                         }
@@ -515,14 +519,14 @@ private fun NativeExoPlayerBox(
                         DropdownMenu(
                             expanded = speedMenuOpen,
                             onDismissRequest = { speedMenuOpen = false },
-                            modifier = Modifier.background(YtSurfaceElevated)
+                            modifier = Modifier.background(colors.surfaceElevated)
                         ) {
                             listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
                                 DropdownMenuItem(
                                     text = {
                                         Text(
                                             text = "${speed}x",
-                                            color = if (playerState.playbackSpeed == speed) YtRed else YtTextPrimary,
+                                            color = if (playerState.playbackSpeed == speed) colors.accent else colors.textPrimary,
                                             fontWeight = if (playerState.playbackSpeed == speed) FontWeight.Bold else FontWeight.Normal
                                         )
                                     },
@@ -539,7 +543,7 @@ private fun NativeExoPlayerBox(
                 // Center playback controls
                 Row(
                     modifier = Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isNetflix) 18.dp else 24.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onPlayPrevious) {
@@ -547,8 +551,22 @@ private fun NativeExoPlayerBox(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous",
                             tint = Color.White,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(if (isNetflix) 28.dp else 34.dp)
                         )
+                    }
+
+                    if (isNetflix) {
+                        IconButton(onClick = {
+                            onSeekBy(-10_000L)
+                            seekFeedback = "-10s"
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.FastRewind,
+                                contentDescription = "Rewind 10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
                     }
 
                     Box(
@@ -575,12 +593,26 @@ private fun NativeExoPlayerBox(
                         }
                     }
 
+                    if (isNetflix) {
+                        IconButton(onClick = {
+                            onSeekBy(10_000L)
+                            seekFeedback = "+10s"
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.FastForward,
+                                contentDescription = "Forward 10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+
                     IconButton(onClick = onPlayNext) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Next",
                             tint = Color.White,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(if (isNetflix) 28.dp else 34.dp)
                         )
                     }
                 }
@@ -632,8 +664,8 @@ private fun NativeExoPlayerBox(
                             onSeekTo((dragPos * duration).toLong())
                         },
                         colors = SliderDefaults.colors(
-                            thumbColor = YtRed,
-                            activeTrackColor = YtRed,
+                            thumbColor = colors.accent,
+                            activeTrackColor = colors.accent,
                             inactiveTrackColor = Color.White.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier
@@ -723,20 +755,21 @@ private fun WebEmbedPlayer(
 private fun ActionPill(
     icon: ImageVector,
     label: String,
-    tint: Color = YtTextPrimary,
+    tint: Color? = null,
     onClick: () -> Unit
 ) {
+    val colors = LocalAppColors.current
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(YtSurfaceElevated)
+            .background(colors.surfaceElevated)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = label, tint = tint ?: colors.textPrimary, modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text = label, color = YtTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(text = label, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -749,11 +782,12 @@ fun YouTubeMiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val video = playerState.currentVideo ?: return
+    val colors = LocalAppColors.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(YtSurface)
+            .background(colors.surface)
             .clickable(onClick = onExpand)
     ) {
         // Thin red progress bar at top of mini-player
@@ -763,17 +797,17 @@ fun YouTubeMiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp)
-                    .background(YtDivider)
+                    .background(colors.divider)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction)
                         .height(2.dp)
-                        .background(YtRed)
+                        .background(colors.accent)
                 )
             }
         } else {
-            HorizontalDivider(color = YtDivider, thickness = 1.dp)
+            HorizontalDivider(color = colors.divider, thickness = 1.dp)
         }
 
         Row(
@@ -795,7 +829,7 @@ fun YouTubeMiniPlayer(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = video.title,
-                    color = YtTextPrimary,
+                    color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -803,7 +837,7 @@ fun YouTubeMiniPlayer(
                 )
                 Text(
                     text = video.sourceDomain,
-                    color = YtTextSecondary,
+                    color = colors.textSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -815,7 +849,7 @@ fun YouTubeMiniPlayer(
                     Icon(
                         imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = "Play/Pause",
-                        tint = YtTextPrimary
+                        tint = colors.textPrimary
                     )
                 }
             }
@@ -824,7 +858,7 @@ fun YouTubeMiniPlayer(
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Close",
-                    tint = YtTextPrimary
+                    tint = colors.textPrimary
                 )
             }
         }

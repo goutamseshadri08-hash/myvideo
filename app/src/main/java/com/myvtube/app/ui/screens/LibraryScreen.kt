@@ -40,19 +40,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.myvtube.app.data.VideoItem
+import com.myvtube.app.ui.AppLayout
 import com.myvtube.app.ui.components.UpNextVideoRow
 import com.myvtube.app.ui.components.VideoThumbnail
-import com.myvtube.app.ui.theme.YtBackground
-import com.myvtube.app.ui.theme.YtDivider
-import com.myvtube.app.ui.theme.YtRed
-import com.myvtube.app.ui.theme.YtSurfaceElevated
-import com.myvtube.app.ui.theme.YtTextPrimary
-import com.myvtube.app.ui.theme.YtTextSecondary
+import com.myvtube.app.ui.theme.LocalAppColors
+import com.myvtube.app.ui.theme.LocalAppLayout
 
-private enum class LibrarySection(val label: String, val icon: ImageVector) {
-    HISTORY("History", Icons.Default.History),
-    FAVORITES("Favorites", Icons.Default.Favorite),
-    WATCH_LATER("Watch Later", Icons.Default.Bookmark)
+private enum class LibrarySection(val ytLabel: String, val nfLabel: String, val icon: ImageVector) {
+    HISTORY("History", "Continue Watching", Icons.Default.History),
+    FAVORITES("Favorites", "Favorites", Icons.Default.Favorite),
+    WATCH_LATER("Watch Later", "My List", Icons.Default.Bookmark)
 }
 
 @Composable
@@ -63,6 +60,8 @@ fun LibraryScreen(
     onPlayVideo: (VideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LocalAppColors.current
+    val isNetflix = LocalAppLayout.current == AppLayout.NETFLIX
     var selectedSection by remember { mutableStateOf(LibrarySection.HISTORY) }
 
     val activeList = when (selectedSection) {
@@ -74,13 +73,13 @@ fun LibraryScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(YtBackground),
+            .background(colors.background),
         contentPadding = PaddingValues(bottom = 80.dp)
     ) {
         item {
             Text(
-                text = "Library",
-                color = YtTextPrimary,
+                text = if (isNetflix) "My Netflix" else "Library",
+                color = colors.textPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
@@ -91,7 +90,7 @@ fun LibraryScreen(
             item {
                 Text(
                     text = "Recent",
-                    color = YtTextPrimary,
+                    color = colors.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -116,7 +115,7 @@ fun LibraryScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = video.title,
-                                color = YtTextPrimary,
+                                color = colors.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
@@ -124,7 +123,7 @@ fun LibraryScreen(
                             )
                             Text(
                                 text = video.sourceDomain,
-                                color = YtTextSecondary,
+                                color = colors.textSecondary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -133,7 +132,7 @@ fun LibraryScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = YtDivider)
+                HorizontalDivider(color = colors.divider)
             }
         }
 
@@ -146,10 +145,11 @@ fun LibraryScreen(
             ) {
                 LibrarySection.entries.forEach { section ->
                     val selected = section == selectedSection
+                    val label = if (isNetflix) section.nfLabel else section.ytLabel
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
-                            .background(if (selected) YtTextPrimary else YtSurfaceElevated)
+                            .background(if (selected) colors.textPrimary else colors.surfaceElevated)
                             .clickable { selectedSection = section }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -157,13 +157,13 @@ fun LibraryScreen(
                         Icon(
                             imageVector = section.icon,
                             contentDescription = null,
-                            tint = if (selected) YtBackground else if (section == LibrarySection.FAVORITES) YtRed else YtTextPrimary,
+                            tint = if (selected) colors.background else if (section == LibrarySection.FAVORITES) colors.accent else colors.textPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = section.label,
-                            color = if (selected) YtBackground else YtTextPrimary,
+                            text = label,
+                            color = if (selected) colors.background else colors.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -174,6 +174,7 @@ fun LibraryScreen(
 
         if (activeList.isEmpty()) {
             item {
+                val label = if (isNetflix) selectedSection.nfLabel else selectedSection.ytLabel
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -181,8 +182,8 @@ fun LibraryScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No videos in ${selectedSection.label} yet",
-                        color = YtTextSecondary,
+                        text = "No videos in $label yet",
+                        color = colors.textSecondary,
                         fontSize = 14.sp
                     )
                 }

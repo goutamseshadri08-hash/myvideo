@@ -77,6 +77,7 @@ import com.myvtube.app.ui.player.YouTubeMiniPlayer
 import com.myvtube.app.ui.player.YouTubeWatchOverlay
 import com.myvtube.app.ui.screens.HomeScreen
 import com.myvtube.app.ui.screens.LibraryScreen
+import com.myvtube.app.ui.theme.LocalAppColors
 import com.myvtube.app.ui.theme.MyVTubeTheme
 import com.myvtube.app.ui.theme.YtBackground
 import com.myvtube.app.ui.theme.YtRed
@@ -94,7 +95,8 @@ class MainActivity : FragmentActivity() {
         handleIncomingIntent(intent)
 
         setContent {
-            MyVTubeTheme {
+            val appLayout by viewModel.appLayout.collectAsState()
+            MyVTubeTheme(appLayout = appLayout) {
                 MyVTubeApp(viewModel = viewModel)
             }
         }
@@ -126,6 +128,8 @@ class MainActivity : FragmentActivity() {
 @Composable
 fun MyVTubeApp(viewModel: MainViewModel) {
     val selectedTab by viewModel.selectedTab.collectAsState()
+    val appLayout by viewModel.appLayout.collectAsState()
+    val colors = LocalAppColors.current
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isSearchActive by viewModel.isSearchActive.collectAsState()
@@ -207,16 +211,16 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(YtBackground)
+            .background(colors.background)
     ) {
         Scaffold(
-            containerColor = YtBackground,
+            containerColor = colors.background,
             bottomBar = {
                 if (!playerState.isExpanded) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(YtSurface)
+                            .background(colors.surface)
                             .navigationBarsPadding()
                     ) {
                         if (playerState.currentVideo != null) {
@@ -228,8 +232,8 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                             )
                         }
                         NavigationBar(
-                            containerColor = YtBackground,
-                            contentColor = YtTextPrimary
+                            containerColor = colors.background,
+                            contentColor = colors.textPrimary
                         ) {
                             NavigationBarItem(
                                 selected = selectedTab == MainTab.HOME,
@@ -237,10 +241,10 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                                 icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
                                 label = { Text("Home") },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = YtTextPrimary,
-                                    selectedTextColor = YtTextPrimary,
-                                    unselectedIconColor = YtTextSecondary,
-                                    unselectedTextColor = YtTextSecondary,
+                                    selectedIconColor = colors.textPrimary,
+                                    selectedTextColor = colors.textPrimary,
+                                    unselectedIconColor = colors.textSecondary,
+                                    unselectedTextColor = colors.textSecondary,
                                     indicatorColor = Color.Transparent
                                 )
                             )
@@ -250,8 +254,8 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                                 icon = { Icon(Icons.Default.AddCircleOutline, contentDescription = "Add") },
                                 label = { Text("Add Link") },
                                 colors = NavigationBarItemDefaults.colors(
-                                    unselectedIconColor = YtTextPrimary,
-                                    unselectedTextColor = YtTextPrimary,
+                                    unselectedIconColor = colors.textPrimary,
+                                    unselectedTextColor = colors.textPrimary,
                                     indicatorColor = Color.Transparent
                                 )
                             )
@@ -259,12 +263,12 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                                 selected = selectedTab == MainTab.LIBRARY,
                                 onClick = { viewModel.selectTab(MainTab.LIBRARY) },
                                 icon = { Icon(Icons.Default.VideoLibrary, contentDescription = "Library") },
-                                label = { Text("Library") },
+                                label = { Text(if (appLayout == com.myvtube.app.ui.AppLayout.NETFLIX) "My Netflix" else "Library") },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = YtTextPrimary,
-                                    selectedTextColor = YtTextPrimary,
-                                    unselectedIconColor = YtTextSecondary,
-                                    unselectedTextColor = YtTextSecondary,
+                                    selectedIconColor = colors.textPrimary,
+                                    selectedTextColor = colors.textPrimary,
+                                    unselectedIconColor = colors.textSecondary,
+                                    unselectedTextColor = colors.textSecondary,
                                     indicatorColor = Color.Transparent
                                 )
                             )
@@ -281,12 +285,14 @@ fun MyVTubeApp(viewModel: MainViewModel) {
             ) {
                 when (selectedTab) {
                     MainTab.HOME -> HomeScreen(
+                        appLayout = appLayout,
                         videos = filteredVideos,
                         people = allPeople,
                         selectedPersonId = selectedPersonId,
                         selectedFilter = selectedFilter,
                         isSearchActive = isSearchActive,
                         searchQuery = searchQuery,
+                        onToggleLayout = viewModel::toggleAppLayout,
                         onSelectPerson = viewModel::selectPersonFilter,
                         onSelectFilter = viewModel::selectFilter,
                         onToggleSearch = viewModel::setSearchActive,

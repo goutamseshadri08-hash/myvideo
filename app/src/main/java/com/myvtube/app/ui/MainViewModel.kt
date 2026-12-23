@@ -1,6 +1,7 @@
 package com.myvtube.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -42,6 +43,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class MainTab { HOME, LIBRARY }
+enum class AppLayout(val label: String) {
+    YOUTUBE("YouTube"),
+    NETFLIX("Netflix")
+}
 enum class FeedFilter(val label: String) {
     ALL("All"),
     VIDEOS("Videos"),
@@ -126,6 +131,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _faceTagState = MutableStateFlow(FaceTagUiState())
     val faceTagState: StateFlow<FaceTagUiState> = _faceTagState.asStateFlow()
+
+    private val prefs = application.getSharedPreferences("myvtube_prefs", Context.MODE_PRIVATE)
+
+    private val _appLayout = MutableStateFlow(
+        runCatching {
+            AppLayout.valueOf(prefs.getString("app_layout", AppLayout.YOUTUBE.name) ?: AppLayout.YOUTUBE.name)
+        }.getOrDefault(AppLayout.YOUTUBE)
+    )
+    val appLayout: StateFlow<AppLayout> = _appLayout.asStateFlow()
 
     private val _selectedTab = MutableStateFlow(MainTab.HOME)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
@@ -308,6 +322,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTab(tab: MainTab) {
         _selectedTab.value = tab
+    }
+
+    fun setAppLayout(layout: AppLayout) {
+        _appLayout.value = layout
+        prefs.edit().putString("app_layout", layout.name).apply()
+    }
+
+    fun toggleAppLayout() {
+        val next = if (_appLayout.value == AppLayout.YOUTUBE) AppLayout.NETFLIX else AppLayout.YOUTUBE
+        setAppLayout(next)
     }
 
     fun selectFilter(filter: FeedFilter) {
