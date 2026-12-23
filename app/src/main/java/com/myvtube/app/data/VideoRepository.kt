@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 
 class VideoRepository(private val dao: VideoDao) {
     val allVideos: Flow<List<VideoItem>> = dao.getAllVideos()
+    val hiddenVideos: Flow<List<VideoItem>> = dao.getHiddenVideos()
     val favoriteVideos: Flow<List<VideoItem>> = dao.getFavoriteVideos()
     val watchLaterVideos: Flow<List<VideoItem>> = dao.getWatchLaterVideos()
     val watchHistory: Flow<List<VideoItem>> = dao.getWatchHistory()
@@ -40,5 +41,9 @@ class VideoRepository(private val dao: VideoDao) {
 
     suspend fun toggleWatchLater(video: VideoItem) {
         dao.setWatchLater(video.id, !video.isWatchLater)
+    }
+
+    suspend fun toggleHidden(video: VideoItem) {
+        dao.setHidden(video.id, !video.isHidden)
     }
 }

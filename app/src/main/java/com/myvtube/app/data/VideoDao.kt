@@ -10,16 +10,19 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface VideoDao {
-    @Query("SELECT * FROM videos ORDER BY addedAt DESC")
+    @Query("SELECT * FROM videos WHERE isHidden = 0 ORDER BY addedAt DESC")
     fun getAllVideos(): Flow<List<VideoItem>>
 
-    @Query("SELECT * FROM videos WHERE isFavorite = 1 ORDER BY addedAt DESC")
+    @Query("SELECT * FROM videos WHERE isHidden = 1 ORDER BY addedAt DESC")
+    fun getHiddenVideos(): Flow<List<VideoItem>>
+
+    @Query("SELECT * FROM videos WHERE isFavorite = 1 AND isHidden = 0 ORDER BY addedAt DESC")
     fun getFavoriteVideos(): Flow<List<VideoItem>>
 
-    @Query("SELECT * FROM videos WHERE isWatchLater = 1 ORDER BY addedAt DESC")
+    @Query("SELECT * FROM videos WHERE isWatchLater = 1 AND isHidden = 0 ORDER BY addedAt DESC")
     fun getWatchLaterVideos(): Flow<List<VideoItem>>
 
-    @Query("SELECT * FROM videos WHERE lastWatchedAt > 0 ORDER BY lastWatchedAt DESC")
+    @Query("SELECT * FROM videos WHERE lastWatchedAt > 0 AND isHidden = 0 ORDER BY lastWatchedAt DESC")
     fun getWatchHistory(): Flow<List<VideoItem>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -39,6 +42,9 @@ interface VideoDao {
 
     @Query("UPDATE videos SET isWatchLater = :isWatchLater WHERE id = :id")
     suspend fun setWatchLater(id: Long, isWatchLater: Boolean)
+
+    @Query("UPDATE videos SET isHidden = :isHidden WHERE id = :id")
+    suspend fun setHidden(id: Long, isHidden: Boolean)
 
     // People & Face Tagging
     @Query("SELECT * FROM people ORDER BY name ASC")

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -75,10 +76,12 @@ fun HomeScreen(
     onSearchQueryChange: (String) -> Unit,
     onOpenAddLink: () -> Unit,
     onOpenGoogleVideos: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onOpenUpdate: () -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onToggleFavorite: (VideoItem) -> Unit,
     onToggleWatchLater: (VideoItem) -> Unit,
+    onToggleHidden: (VideoItem) -> Unit,
     onDeleteVideo: (VideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -160,6 +163,9 @@ fun HomeScreen(
                 }
                 IconButton(onClick = { onToggleSearch(true) }) {
                     Icon(Icons.Default.Search, "Search", tint = YtTextPrimary)
+                }
+                IconButton(onClick = onOpenSecurity) {
+                    Icon(Icons.Default.Lock, "Lock & Vault", tint = YtTextPrimary)
                 }
                 IconButton(onClick = onOpenUpdate) {
                     Icon(Icons.Default.SystemUpdate, "Update App", tint = YtTextPrimary)
@@ -292,6 +298,7 @@ fun HomeScreen(
                         onPlay = { onPlayVideo(video) },
                         onToggleFavorite = { onToggleFavorite(video) },
                         onToggleWatchLater = { onToggleWatchLater(video) },
+                        onToggleHidden = { onToggleHidden(video) },
                         onCopyUrl = { clipboard.setText(AnnotatedString(video.streamUrl)) },
                         onDelete = { onDeleteVideo(video) }
                     )

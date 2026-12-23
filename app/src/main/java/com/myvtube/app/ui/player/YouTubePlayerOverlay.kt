@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -127,7 +129,8 @@ fun YouTubeWatchOverlay(
     onOpenCast: (VideoItem) -> Unit,
     onSelectVideo: (VideoItem) -> Unit,
     onToggleFavorite: (VideoItem) -> Unit,
-    onToggleWatchLater: (VideoItem) -> Unit
+    onToggleWatchLater: (VideoItem) -> Unit,
+    onToggleHidden: (VideoItem) -> Unit = {}
 ) {
     val video = playerState.currentVideo ?: return
     val context = LocalContext.current
@@ -244,6 +247,11 @@ fun YouTubeWatchOverlay(
                             icon = Icons.Default.Face,
                             label = "People",
                             onClick = { onOpenFaceTags(video) }
+                        )
+                        ActionPill(
+                            icon = if (video.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            label = if (video.isHidden) "Unhide" else "Hide",
+                            onClick = { onToggleHidden(video) }
                         )
                         ActionPill(
                             icon = Icons.Default.Cast,

@@ -94,5 +94,8 @@ dependencies {
     // On-device Face Detection (ML Kit)
     implementation("com.google.mlkit:face-detection:16.1.7")
 
+    // Biometric / Device Lock
+    implementation("androidx.biometric:biometric:1.1.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

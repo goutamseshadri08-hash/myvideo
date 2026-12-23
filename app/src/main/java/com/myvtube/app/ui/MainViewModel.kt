@@ -27,6 +27,7 @@ import com.myvtube.app.ml.FaceRecognitionHelper
 import com.myvtube.app.network.ExtractedVideo
 import com.myvtube.app.network.VideoLinkExtractor
 import com.myvtube.app.network.WebViewVideoSniffer
+import com.myvtube.app.security.LockManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +84,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val allVideos: StateFlow<List<VideoItem>> = repository.allVideos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val hiddenVideos: StateFlow<List<VideoItem>> = repository.hiddenVideos
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isAppLockEnabled = MutableStateFlow(LockManager.isAppLockEnabled(application))
+    val isAppLockEnabled: StateFlow<Boolean> = _isAppLockEnabled.asStateFlow()
+
+    private val _isAppLocked = MutableStateFlow(LockManager.isAppLockEnabled(application))
+    val isAppLocked: StateFlow<Boolean> = _isAppLocked.asStateFlow()
+
+    private val _hasPin = MutableStateFlow(LockManager.hasPin(application))
+    val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
+
+    private val _isVaultOpen = MutableStateFlow(false)
+    val isVaultOpen: StateFlow<Boolean> = _isVaultOpen.asStateFlow()
 
     val favoriteVideos: StateFlow<List<VideoItem>> = repository.favoriteVideos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -249,9 +265,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Keep currentVideo in sync with Room updates (e.g. favorite/watchLater toggles)
+        // Keep currentVideo in sync with Room updates (e.g. favorite/watchLater/hidden toggles)
         viewModelScope.launch {
-            allVideos.collect { list ->
+            combine(allVideos, hiddenVideos) { visible, hidden -> visible + hidden }.collect { list ->
                 val currentId = _playerState.value.currentVideo?.id ?: return@collect
                 val updated = list.find { it.id == currentId }
                 if (updated != null) {
@@ -366,7 +382,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveExtractedVideo(
         extracted: ExtractedVideo,
         customTitle: String? = null,
-        playImmediately: Boolean = false
+        playImmediately: Boolean = false,
+        isHidden: Boolean = false
     ) {
         viewModelScope.launch {
             val item = VideoItem(
@@ -376,7 +393,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 thumbnailUrl = extracted.thumbnailUrl,
                 sourceDomain = extracted.sourceDomain,
                 mediaType = extracted.mediaType,
-                isWebEmbed = extracted.isWebEmbed
+                isWebEmbed = extracted.isWebEmbed,
+                isHidden = isHidden
             )
             val newId = repository.addVideo(item)
             val savedItem = item.copy(id = newId)
@@ -387,7 +405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveAllExtractedVideos(candidates: List<ExtractedVideo>) {
+    fun saveAllExtractedVideos(candidates: List<ExtractedVideo>, isHidden: Boolean = false) {
         if (candidates.isEmpty()) return
         viewModelScope.launch {
             var firstSaved: VideoItem? = null
@@ -399,7 +417,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     thumbnailUrl = extracted.thumbnailUrl,
                     sourceDomain = extracted.sourceDomain,
                     mediaType = extracted.mediaType,
-                    isWebEmbed = extracted.isWebEmbed
+                    isWebEmbed = extracted.isWebEmbed,
+                    isHidden = isHidden
                 )
                 val newId = repository.addVideo(item)
                 if (firstSaved == null) {
@@ -547,6 +566,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleWatchLater(video: VideoItem) {
         viewModelScope.launch { repository.toggleWatchLater(video) }
+    }
+
+    fun toggleHidden(video: VideoItem) {
+        viewModelScope.launch {
+            repository.toggleHidden(video)
+        }
+    }
+
+    fun lockAppIfEnabled() {
+        if (_isAppLockEnabled.value) {
+            exoPlayer.pause()
+            _isAppLocked.value = true
+            _isVaultOpen.value = false
+        }
+    }
+
+    fun unlockApp() {
+        _isAppLocked.value = false
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        LockManager.setAppLockEnabled(getApplication(), enabled)
+        _isAppLockEnabled.value = enabled
+        if (!enabled) {
+            _isAppLocked.value = false
+        }
+    }
+
+    fun savePin(pin: String) {
+        LockManager.savePin(getApplication(), pin)
+        _hasPin.value = true
+    }
+
+    fun openVault() {
+        _isVaultOpen.value = true
+    }
+
+    fun closeVault() {
+        _isVaultOpen.value = false
     }
 
     fun deleteVideo(video: VideoItem) {

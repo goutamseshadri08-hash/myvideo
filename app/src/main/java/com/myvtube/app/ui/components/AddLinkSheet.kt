@@ -33,6 +33,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -68,13 +70,14 @@ fun AddLinkSheet(
     onDismiss: () -> Unit,
     onUrlChange: (String) -> Unit,
     onScan: () -> Unit,
-    onSave: (ExtractedVideo, String, Boolean) -> Unit,
-    onSaveAll: (List<ExtractedVideo>) -> Unit
+    onSave: (ExtractedVideo, String, Boolean, Boolean) -> Unit,
+    onSaveAll: (List<ExtractedVideo>, Boolean) -> Unit
 ) {
     if (!state.isVisible) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
+    var saveAsPrivate by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -133,7 +136,22 @@ fun AddLinkSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Save in Private / Hidden Vault", color = YtTextSecondary, fontSize = 13.sp)
+                Switch(
+                    checked = saveAsPrivate,
+                    onCheckedChange = { saveAsPrivate = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = YtRed)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = onScan,
@@ -186,7 +204,7 @@ fun AddLinkSheet(
                     )
                     if (state.candidates.size > 1) {
                         Button(
-                            onClick = { onSaveAll(state.candidates) },
+                            onClick = { onSaveAll(state.candidates, saveAsPrivate) },
                             colors = ButtonDefaults.buttonColors(containerColor = YtRed, contentColor = Color.White),
                             shape = RoundedCornerShape(20.dp)
                         ) {
@@ -205,8 +223,8 @@ fun AddLinkSheet(
                     items(state.candidates) { candidate ->
                         CandidateCard(
                             candidate = candidate,
-                            onSaveOnly = { title -> onSave(candidate, title, false) },
-                            onSaveAndPlay = { title -> onSave(candidate, title, true) }
+                            onSaveOnly = { title -> onSave(candidate, title, false, saveAsPrivate) },
+                            onSaveAndPlay = { title -> onSave(candidate, title, true, saveAsPrivate) }
                         )
                     }
                 }

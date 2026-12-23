@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -148,6 +150,7 @@ fun YouTubeVideoCard(
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleWatchLater: () -> Unit,
+    onToggleHidden: () -> Unit = {},
     onCopyUrl: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
@@ -269,6 +272,25 @@ fun YouTubeVideoCard(
                         onClick = {
                             menuExpanded = false
                             onToggleWatchLater()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (video.isHidden) "Unhide (Move to Home)" else "Hide (Private Vault)",
+                                color = YtTextPrimary
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (video.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                null,
+                                tint = YtTextPrimary
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onToggleHidden()
                         }
                     )
                     DropdownMenuItem(

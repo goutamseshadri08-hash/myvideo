@@ -7,13 +7,13 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -69,6 +69,9 @@ import com.myvtube.app.ui.MainViewModel
 import com.myvtube.app.ui.components.AddLinkSheet
 import com.myvtube.app.ui.components.FaceTagSheet
 import com.myvtube.app.ui.components.GoogleVideosBrowserSheet
+import com.myvtube.app.ui.components.PinLockScreen
+import com.myvtube.app.ui.components.PrivateVaultDialog
+import com.myvtube.app.ui.components.SecuritySettingsSheet
 import com.myvtube.app.ui.components.UpdateSheet
 import com.myvtube.app.ui.player.YouTubeMiniPlayer
 import com.myvtube.app.ui.player.YouTubeWatchOverlay
@@ -82,7 +85,7 @@ import com.myvtube.app.ui.theme.YtSurfaceElevated
 import com.myvtube.app.ui.theme.YtTextPrimary
 import com.myvtube.app.ui.theme.YtTextSecondary
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +97,13 @@ class MainActivity : ComponentActivity() {
             MyVTubeTheme {
                 MyVTubeApp(viewModel = viewModel)
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            viewModel.lockAppIfEnabled()
         }
     }
 
@@ -132,10 +142,20 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     val updateSheetVisible by viewModel.updateSheetVisible.collectAsState()
     val faceTagState by viewModel.faceTagState.collectAsState()
     val taggedPeople by viewModel.taggedPeopleForTargetVideo.collectAsState()
+    val hiddenVideos by viewModel.hiddenVideos.collectAsState()
+    val isAppLockEnabled by viewModel.isAppLockEnabled.collectAsState()
+    val isAppLocked by viewModel.isAppLocked.collectAsState()
+    val hasPin by viewModel.hasPin.collectAsState()
+    val isVaultOpen by viewModel.isVaultOpen.collectAsState()
 
     val context = LocalContext.current
     var sourceChooserVisible by remember { mutableStateOf(false) }
     var castTargetVideo by remember { mutableStateOf<com.myvtube.app.data.VideoItem?>(null) }
+    var securitySheetVisible by remember { mutableStateOf(false) }
+    var pinSetupMode by remember { mutableStateOf(false) }
+    var pendingEnableLockAfterSetup by remember { mutableStateOf(false) }
+    var pendingOpenVaultAfterPin by remember { mutableStateOf(false) }
+    var vaultPinPromptVisible by remember { mutableStateOf(false) }
 
     val localVideoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -273,10 +293,12 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onOpenAddLink = { viewModel.openAddLinkSheet() },
                         onOpenGoogleVideos = { sourceChooserVisible = true },
+                        onOpenSecurity = { securitySheetVisible = true },
                         onOpenUpdate = viewModel::openUpdateSheet,
                         onPlayVideo = viewModel::playVideo,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onToggleWatchLater = viewModel::toggleWatchLater,
+                        onToggleHidden = viewModel::toggleHidden,
                         onDeleteVideo = viewModel::deleteVideo
                     )
 
@@ -311,7 +333,8 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                 onOpenCast = { video -> castTargetVideo = video },
                 onSelectVideo = viewModel::playVideo,
                 onToggleFavorite = viewModel::toggleFavorite,
-                onToggleWatchLater = viewModel::toggleWatchLater
+                onToggleWatchLater = viewModel::toggleWatchLater,
+                onToggleHidden = viewModel::toggleHidden
             )
         }
 
@@ -487,6 +510,107 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                     )
                 }
             }
+        }
+
+        // Security Settings Sheet
+        SecuritySettingsSheet(
+            isVisible = securitySheetVisible,
+            isAppLockEnabled = isAppLockEnabled,
+            hasPin = hasPin,
+            hiddenCount = hiddenVideos.size,
+            onDismiss = { securitySheetVisible = false },
+            onToggleAppLock = { enable ->
+                if (enable && !hasPin) {
+                    securitySheetVisible = false
+                    pendingEnableLockAfterSetup = true
+                    pinSetupMode = true
+                } else {
+                    viewModel.setAppLockEnabled(enable)
+                }
+            },
+            onSetupPin = {
+                securitySheetVisible = false
+                pendingEnableLockAfterSetup = false
+                pendingOpenVaultAfterPin = false
+                pinSetupMode = true
+            },
+            onOpenVault = {
+                securitySheetVisible = false
+                if (!hasPin) {
+                    pendingOpenVaultAfterPin = true
+                    pinSetupMode = true
+                } else {
+                    vaultPinPromptVisible = true
+                }
+            }
+        )
+
+        // Private Vault (only shown after PIN/Biometric unlock)
+        PrivateVaultDialog(
+            isVisible = isVaultOpen,
+            hiddenVideos = hiddenVideos,
+            onDismiss = viewModel::closeVault,
+            onPlayVideo = { video ->
+                viewModel.closeVault()
+                viewModel.playVideo(video)
+            },
+            onToggleFavorite = viewModel::toggleFavorite,
+            onToggleWatchLater = viewModel::toggleWatchLater,
+            onUnhideVideo = viewModel::toggleHidden,
+            onDeleteVideo = viewModel::deleteVideo
+        )
+
+        // PIN Setup Overlay
+        if (pinSetupMode) {
+            PinLockScreen(
+                title = "Set 4-Digit PIN",
+                subtitle = "Used for App Lock and Private Vault",
+                isSetupMode = true,
+                allowCancel = true,
+                onUnlocked = { newPin ->
+                    viewModel.savePin(newPin)
+                    pinSetupMode = false
+                    if (pendingEnableLockAfterSetup) {
+                        pendingEnableLockAfterSetup = false
+                        viewModel.setAppLockEnabled(true)
+                    }
+                    if (pendingOpenVaultAfterPin) {
+                        pendingOpenVaultAfterPin = false
+                        viewModel.openVault()
+                    }
+                },
+                onCancel = {
+                    pinSetupMode = false
+                    pendingEnableLockAfterSetup = false
+                    pendingOpenVaultAfterPin = false
+                }
+            )
+        }
+
+        // Vault Unlock Prompt
+        if (vaultPinPromptVisible && !isAppLocked) {
+            PinLockScreen(
+                title = "Unlock Private Vault",
+                subtitle = "Verify PIN or Fingerprint to view hidden videos",
+                isSetupMode = false,
+                allowCancel = true,
+                onUnlocked = {
+                    vaultPinPromptVisible = false
+                    viewModel.openVault()
+                },
+                onCancel = { vaultPinPromptVisible = false }
+            )
+        }
+
+        // App Lock Overlay (covers entire app when locked)
+        if (isAppLocked) {
+            PinLockScreen(
+                title = "MyVTube Locked",
+                subtitle = "Enter PIN or use Fingerprint to unlock",
+                isSetupMode = false,
+                allowCancel = false,
+                onUnlocked = { viewModel.unlockApp() }
+            )
         }
     }
 }

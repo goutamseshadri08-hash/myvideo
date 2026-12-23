@@ -18,6 +18,7 @@ data class VideoItem(
     val lastPositionMs: Long = 0L,
     val isFavorite: Boolean = false,
     val isWatchLater: Boolean = false,
+    val isHidden: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     val lastWatchedAt: Long = 0L
 )
