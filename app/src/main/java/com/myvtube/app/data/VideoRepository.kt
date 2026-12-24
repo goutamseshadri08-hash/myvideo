@@ -8,6 +8,7 @@ class VideoRepository(private val dao: VideoDao) {
     val favoriteVideos: Flow<List<VideoItem>> = dao.getFavoriteVideos()
     val watchLaterVideos: Flow<List<VideoItem>> = dao.getWatchLaterVideos()
     val watchHistory: Flow<List<VideoItem>> = dao.getWatchHistory()
+    val offlineVideos: Flow<List<VideoItem>> = dao.getOfflineVideos()
     val allPeople: Flow<List<PersonEntity>> = dao.getAllPeople()
     val allVideoPersonLinks: Flow<List<VideoPersonCrossRef>> = dao.getAllVideoPersonLinks()
 
@@ -45,5 +46,9 @@ class VideoRepository(private val dao: VideoDao) {
 
     suspend fun toggleHidden(video: VideoItem) {
         dao.setHidden(video.id, !video.isHidden)
+    }
+
+    suspend fun updateOfflineState(id: Long, offlinePath: String?, offlineStatus: String) {
+        dao.updateOfflineState(id, offlinePath, offlineStatus)
     }
 }

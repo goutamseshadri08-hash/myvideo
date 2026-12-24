@@ -26,9 +26,11 @@ import com.myvtube.app.data.VideoItem
 import com.myvtube.app.ml.DetectedFaceCandidate
 import com.myvtube.app.ml.FaceRecognitionHelper
 import com.myvtube.app.network.ExtractedVideo
+import com.myvtube.app.network.OfflineVideoDownloader
 import com.myvtube.app.network.VideoLinkExtractor
 import com.myvtube.app.network.WebViewVideoSniffer
 import com.myvtube.app.security.LockManager
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,6 +114,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val watchHistory: StateFlow<List<VideoItem>> = repository.watchHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val offlineVideos: StateFlow<List<VideoItem>> = repository.offlineVideos
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allPeople: StateFlow<List<PersonEntity>> = repository.allPeople
@@ -407,9 +412,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         extracted: ExtractedVideo,
         customTitle: String? = null,
         playImmediately: Boolean = false,
-        isHidden: Boolean = false
+        isHidden: Boolean = false,
+        saveForOffline: Boolean = false
     ) {
         viewModelScope.launch {
+            val canDownload = saveForOffline && OfflineVideoDownloader.isSupportedForOffline(
+                extracted.mediaType,
+                extracted.isWebEmbed,
+                extracted.streamUrl
+            )
             val item = VideoItem(
                 title = customTitle?.takeIf { it.isNotBlank() } ?: extracted.title,
                 originalUrl = extracted.originalUrl,
@@ -418,22 +429,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 sourceDomain = extracted.sourceDomain,
                 mediaType = extracted.mediaType,
                 isWebEmbed = extracted.isWebEmbed,
-                isHidden = isHidden
+                isHidden = isHidden,
+                offlineStatus = if (canDownload) "DOWNLOADING" else "NONE"
             )
             val newId = repository.addVideo(item)
             val savedItem = item.copy(id = newId)
             closeAddLinkSheet()
+            if (canDownload) {
+                startOfflineDownload(savedItem)
+            }
             if (playImmediately) {
                 playVideo(savedItem)
             }
         }
     }
 
-    fun saveAllExtractedVideos(candidates: List<ExtractedVideo>, isHidden: Boolean = false) {
+    fun saveAllExtractedVideos(
+        candidates: List<ExtractedVideo>,
+        isHidden: Boolean = false,
+        saveForOffline: Boolean = false
+    ) {
         if (candidates.isEmpty()) return
         viewModelScope.launch {
             var firstSaved: VideoItem? = null
             for (extracted in candidates) {
+                val canDownload = saveForOffline && OfflineVideoDownloader.isSupportedForOffline(
+                    extracted.mediaType,
+                    extracted.isWebEmbed,
+                    extracted.streamUrl
+                )
                 val item = VideoItem(
                     title = extracted.title,
                     originalUrl = extracted.originalUrl,
@@ -442,15 +466,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     sourceDomain = extracted.sourceDomain,
                     mediaType = extracted.mediaType,
                     isWebEmbed = extracted.isWebEmbed,
-                    isHidden = isHidden
+                    isHidden = isHidden,
+                    offlineStatus = if (canDownload) "DOWNLOADING" else "NONE"
                 )
                 val newId = repository.addVideo(item)
+                val savedItem = item.copy(id = newId)
+                if (canDownload) {
+                    startOfflineDownload(savedItem)
+                }
                 if (firstSaved == null) {
-                    firstSaved = item.copy(id = newId)
+                    firstSaved = savedItem
                 }
             }
             closeAddLinkSheet()
             firstSaved?.let { playVideo(it) }
+        }
+    }
+
+    private fun startOfflineDownload(video: VideoItem) {
+        viewModelScope.launch {
+            repository.updateOfflineState(video.id, null, "DOWNLOADING")
+            val result = OfflineVideoDownloader.downloadVideo(getApplication(), video)
+            result.fold(
+                onSuccess = { path ->
+                    repository.updateOfflineState(video.id, path, "READY")
+                },
+                onFailure = {
+                    repository.updateOfflineState(video.id, null, "FAILED")
+                }
+            )
         }
     }
 
@@ -477,7 +521,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
         } else {
-            val mediaItem = MediaItem.fromUri(video.streamUrl)
+            val offlineFile = video.offlinePath?.let { File(it) }?.takeIf { video.offlineStatus == "READY" && it.exists() }
+            val playbackUri = if (offlineFile != null) Uri.fromFile(offlineFile).toString() else video.streamUrl
+            val mediaItem = MediaItem.fromUri(playbackUri)
             val extractorsFactory = DefaultExtractorsFactory()
                 .setConstantBitrateSeekingEnabled(true)
             val mediaSource = DefaultMediaSourceFactory(
@@ -635,6 +681,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_playerState.value.currentVideo?.id == video.id) {
             closePlayer()
         }
+        OfflineVideoDownloader.deleteOfflineFile(video.offlinePath)
         viewModelScope.launch { repository.deleteVideo(video) }
     }
 

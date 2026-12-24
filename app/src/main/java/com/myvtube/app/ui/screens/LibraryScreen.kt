@@ -2,6 +2,7 @@ package com.myvtube.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.HorizontalDivider
@@ -49,7 +52,8 @@ import com.myvtube.app.ui.theme.LocalAppLayout
 private enum class LibrarySection(val ytLabel: String, val nfLabel: String, val icon: ImageVector) {
     HISTORY("History", "Continue Watching", Icons.Default.History),
     FAVORITES("Favorites", "Favorites", Icons.Default.Favorite),
-    WATCH_LATER("Watch Later", "My List", Icons.Default.Bookmark)
+    WATCH_LATER("Watch Later", "My List", Icons.Default.Bookmark),
+    OFFLINE("Offline", "Downloads", Icons.Default.DownloadDone)
 }
 
 @Composable
@@ -57,6 +61,7 @@ fun LibraryScreen(
     historyVideos: List<VideoItem>,
     favoriteVideos: List<VideoItem>,
     watchLaterVideos: List<VideoItem>,
+    offlineVideos: List<VideoItem>,
     onPlayVideo: (VideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -68,6 +73,7 @@ fun LibraryScreen(
         LibrarySection.HISTORY -> historyVideos
         LibrarySection.FAVORITES -> favoriteVideos
         LibrarySection.WATCH_LATER -> watchLaterVideos
+        LibrarySection.OFFLINE -> offlineVideos
     }
 
     LazyColumn(
@@ -140,6 +146,7 @@ fun LibraryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -165,7 +172,9 @@ fun LibraryScreen(
                             text = label,
                             color = if (selected) colors.background else colors.textPrimary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

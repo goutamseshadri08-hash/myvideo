@@ -70,14 +70,15 @@ fun AddLinkSheet(
     onDismiss: () -> Unit,
     onUrlChange: (String) -> Unit,
     onScan: () -> Unit,
-    onSave: (ExtractedVideo, String, Boolean, Boolean) -> Unit,
-    onSaveAll: (List<ExtractedVideo>, Boolean) -> Unit
+    onSave: (ExtractedVideo, String, Boolean, Boolean, Boolean) -> Unit,
+    onSaveAll: (List<ExtractedVideo>, Boolean, Boolean) -> Unit
 ) {
     if (!state.isVisible) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
     var saveAsPrivate by remember { mutableStateOf(false) }
+    var saveForOffline by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -151,6 +152,26 @@ fun AddLinkSheet(
                 )
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Save for Offline Watch", color = YtTextSecondary, fontSize = 13.sp)
+                    Text(
+                        "Downloads direct video links (.mp4, .webm, .mkv)",
+                        color = YtTextSecondary.copy(alpha = 0.7f),
+                        fontSize = 11.sp
+                    )
+                }
+                Switch(
+                    checked = saveForOffline,
+                    onCheckedChange = { saveForOffline = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = YtRed)
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
@@ -204,7 +225,7 @@ fun AddLinkSheet(
                     )
                     if (state.candidates.size > 1) {
                         Button(
-                            onClick = { onSaveAll(state.candidates, saveAsPrivate) },
+                            onClick = { onSaveAll(state.candidates, saveAsPrivate, saveForOffline) },
                             colors = ButtonDefaults.buttonColors(containerColor = YtRed, contentColor = Color.White),
                             shape = RoundedCornerShape(20.dp)
                         ) {
@@ -223,8 +244,8 @@ fun AddLinkSheet(
                     items(state.candidates) { candidate ->
                         CandidateCard(
                             candidate = candidate,
-                            onSaveOnly = { title -> onSave(candidate, title, false, saveAsPrivate) },
-                            onSaveAndPlay = { title -> onSave(candidate, title, true, saveAsPrivate) }
+                            onSaveOnly = { title -> onSave(candidate, title, false, saveAsPrivate, saveForOffline) },
+                            onSaveAndPlay = { title -> onSave(candidate, title, true, saveAsPrivate, saveForOffline) }
                         )
                     }
                 }

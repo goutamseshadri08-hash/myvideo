@@ -102,6 +102,28 @@ fun VideoThumbnail(
             )
         }
 
+        // Offline status badge (top-left)
+        if (video.offlineStatus == "READY" || video.offlineStatus == "DOWNLOADING") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(
+                        if (video.offlineStatus == "READY") Color(0xFF1B5E20).copy(alpha = 0.9f)
+                        else Color.Black.copy(alpha = 0.8f)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (video.offlineStatus == "READY") "OFFLINE" else "SAVING...",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         // Badge: Duration if known, else media type
         val badgeText = if (video.durationMs > 0L) {
             formatDuration(video.durationMs)

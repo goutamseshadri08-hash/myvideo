@@ -138,6 +138,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
     val favoriteVideos by viewModel.favoriteVideos.collectAsState()
     val watchLaterVideos by viewModel.watchLaterVideos.collectAsState()
     val watchHistory by viewModel.watchHistory.collectAsState()
+    val offlineVideos by viewModel.offlineVideos.collectAsState()
     val playerState by viewModel.playerState.collectAsState()
     val addLinkState by viewModel.addLinkState.collectAsState()
     val allPeople by viewModel.allPeople.collectAsState()
@@ -312,6 +313,7 @@ fun MyVTubeApp(viewModel: MainViewModel) {
                         historyVideos = watchHistory,
                         favoriteVideos = favoriteVideos,
                         watchLaterVideos = watchLaterVideos,
+                        offlineVideos = offlineVideos,
                         onPlayVideo = viewModel::playVideo
                     )
                 }

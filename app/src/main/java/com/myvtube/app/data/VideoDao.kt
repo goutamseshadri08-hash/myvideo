@@ -25,6 +25,9 @@ interface VideoDao {
     @Query("SELECT * FROM videos WHERE lastWatchedAt > 0 AND isHidden = 0 ORDER BY lastWatchedAt DESC")
     fun getWatchHistory(): Flow<List<VideoItem>>
 
+    @Query("SELECT * FROM videos WHERE offlineStatus = 'READY' AND isHidden = 0 ORDER BY addedAt DESC")
+    fun getOfflineVideos(): Flow<List<VideoItem>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(video: VideoItem): Long
 
@@ -45,6 +48,9 @@ interface VideoDao {
 
     @Query("UPDATE videos SET isHidden = :isHidden WHERE id = :id")
     suspend fun setHidden(id: Long, isHidden: Boolean)
+
+    @Query("UPDATE videos SET offlinePath = :offlinePath, offlineStatus = :offlineStatus WHERE id = :id")
+    suspend fun updateOfflineState(id: Long, offlinePath: String?, offlineStatus: String)
 
     // People & Face Tagging
     @Query("SELECT * FROM people ORDER BY name ASC")
